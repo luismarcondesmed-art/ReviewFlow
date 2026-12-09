@@ -19,7 +19,7 @@ import React,{ Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState } fro
 import { Toaster,toast } from 'sonner';
 import { UserStatsDropdown } from './components';
 import { useSync,useVibration } from './hooks';
-import { EditReviewHistoryModal,EditTopicModal,OptimizationInfoModal,OptimizationResultModal,ReviewModal,SettingsModal,SimuladoModal,SupportModal,SyncAdModal,TutorialModal } from './modals';
+import { MountWhenOpened } from './components/MountWhenOpened';
 import { NotificationService } from './services/notificationService';
 import {
 AreaType,
@@ -39,6 +39,18 @@ triggerConfetti
 } from './utils';
 
 // --- Lazy Loaded Views for Performance ---
+const EditReviewHistoryModal = lazy(() => import('./modals/EditReviewHistoryModal').then(module => ({ default: module.EditReviewHistoryModal })));
+const EditTopicModal = lazy(() => import('./modals/EditTopicModal').then(module => ({ default: module.EditTopicModal })));
+const OptimizationInfoModal = lazy(() => import('./modals/OptimizationInfoModal').then(module => ({ default: module.OptimizationInfoModal })));
+const OptimizationResultModal = lazy(() => import('./modals/OptimizationResultModal').then(module => ({ default: module.OptimizationResultModal })));
+const ReviewModal = lazy(() => import('./modals/ReviewModal').then(module => ({ default: module.ReviewModal })));
+const SettingsModal = lazy(() => import('./modals/SettingsModal').then(module => ({ default: module.SettingsModal })));
+const SimuladoModal = lazy(() => import('./modals/SimuladoModal').then(module => ({ default: module.SimuladoModal })));
+const SupportModal = lazy(() => import('./modals/SupportModal').then(module => ({ default: module.SupportModal })));
+const SyncAdModal = lazy(() => import('./modals/SyncAdModal').then(module => ({ default: module.SyncAdModal })));
+const TutorialModal = lazy(() => import('./modals/TutorialModal').then(module => ({ default: module.TutorialModal })));
+// Warm the dialogs used in daily study once the app is idle.
+const preloadDailyModals = () => { void import('./modals/ReviewModal'); void import('./modals/EditTopicModal'); };
 const HubView = lazy(() => import('./views/view-hub').then(module => ({ default: module.HubView })));
 const CalendarView = lazy(() => import('./views/view-calendar').then(module => ({ default: module.CalendarView })));
 const DatabaseView = lazy(() => import('./views/view-database').then(module => ({ default: module.DatabaseView })));
@@ -132,6 +144,10 @@ function AppContent() {
         const changed = () => updateView(viewFromHash(location.hash));
         window.addEventListener('hashchange', changed);
         return () => window.removeEventListener('hashchange', changed);
+    }, []);
+    useEffect(() => {
+        const idle = window.requestIdleCallback?.(preloadDailyModals) ?? window.setTimeout(preloadDailyModals, 2000);
+        return () => { window.cancelIdleCallback?.(idle); window.clearTimeout(idle); };
     }, []);
     useEffect(() => { document.documentElement.dataset.surface = config.surfaceStyle || 'mica'; }, [config.surfaceStyle]);
     const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>(() => (localStorage.getItem('theme') as any) || 'system');
@@ -736,15 +752,15 @@ function AppContent() {
             </AppShell></WorkspaceActions.Provider>
 
             {/* Modals */}
-            <EditTopicModal 
+            <MountWhenOpened open={addModalOpen}><EditTopicModal 
                 isOpen={addModalOpen} 
                 onClose={() => setAddModalOpen(false)} 
                 topic={null} 
                 onSave={handleAddTopic}
                 config={config} 
-            />
+            /></MountWhenOpened>
 
-            <EditTopicModal 
+            <MountWhenOpened open={!!editTopic}><EditTopicModal 
                 isOpen={!!editTopic} 
                 onClose={() => setEditTopic(null)} 
                 topic={editTopic} 
@@ -752,18 +768,18 @@ function AppContent() {
                 onDelete={handleDeleteTopic}
                 onEditReview={(rIdx) => editTopic && setHistoryEditData({tId: editTopic.id, rIdx})} 
                 config={config} 
-            />
+            /></MountWhenOpened>
 
-            <SimuladoModal 
+            <MountWhenOpened open={simuladoModalOpen}><SimuladoModal 
                 isOpen={simuladoModalOpen} 
                 onClose={() => setSimuladoModalOpen(false)} 
                 simulado={editingSimulado} 
                 onSave={handleSaveSimulado} 
                 onDelete={handleDeleteSimulado}
                 topics={topics} 
-            />
+            /></MountWhenOpened>
 
-            <SettingsModal 
+            <MountWhenOpened open={settingsOpen}><SettingsModal 
                 isOpen={settingsOpen} 
                 onClose={() => setSettingsOpen(false)} 
                 config={config} 
@@ -785,9 +801,9 @@ function AppContent() {
                 installPrompt={installPrompt}
                 onInstallApp={handleInstallApp}
                 onOpenTutorial={() => { setSettingsOpen(false); setTutorialOpen(true); }}
-            />
+            /></MountWhenOpened>
 
-            <ReviewModal 
+            <MountWhenOpened open={!!reviewData}><ReviewModal 
                 isOpen={!!reviewData} 
                 onClose={() => setReviewData(null)} 
                 topic={currentReviewTopic} 
@@ -798,43 +814,43 @@ function AppContent() {
                     setReviewData(null);
                     if (currentReviewTopic) setEditTopic(currentReviewTopic);
                 }}
-            />
+            /></MountWhenOpened>
 
-            <EditReviewHistoryModal
+            <MountWhenOpened open={!!historyEditData}><EditReviewHistoryModal
                 isOpen={!!historyEditData}
                 onClose={() => setHistoryEditData(null)}
                 topic={historyEditTopic}
                 reviewIdx={historyEditData?.rIdx ?? null}
                 onSave={handleHistoryEdit}
-            />
+            /></MountWhenOpened>
 
-            <OptimizationResultModal 
+            <MountWhenOpened open={!!optimizationResult}><OptimizationResultModal 
                 isOpen={!!optimizationResult} 
                 onClose={() => setOptimizationResult(null)} 
                 onConfirm={applyOptimization}
                 changes={optimizationResult?.changes || []} 
-            />
+            /></MountWhenOpened>
 
-            <OptimizationInfoModal
+            <MountWhenOpened open={optimizationInfoOpen}><OptimizationInfoModal
                 isOpen={optimizationInfoOpen}
                 onClose={() => setOptimizationInfoOpen(false)}
-            />
+            /></MountWhenOpened>
 
-            <SupportModal 
+            <MountWhenOpened open={supportModalOpen}><SupportModal 
                 isOpen={supportModalOpen}
                 onClose={() => setSupportModalOpen(false)}
-            />
+            /></MountWhenOpened>
 
-            <TutorialModal 
+            <MountWhenOpened open={tutorialOpen}><TutorialModal 
                 isOpen={tutorialOpen}
                 onClose={closeTutorial}
-            />
+            /></MountWhenOpened>
 
-            <SyncAdModal
+            <MountWhenOpened open={syncAdOpen}><SyncAdModal
                 isOpen={syncAdOpen}
                 onClose={() => setSyncAdOpen(false)}
                 onConfirm={() => syncNow(true)}
-            />
+            /></MountWhenOpened>
         </div>
     );
 }
