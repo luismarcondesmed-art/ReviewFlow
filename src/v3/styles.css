@@ -62,3 +62,4 @@ textarea { width: 100%; font-family: ui-monospace, monospace; font-size: .85rem;
 .rf-facts dt { color: var(--muted); }
 .rf-facts dd { margin: 0; }
 .rf-center { min-height: 100dvh; display: grid; place-content: center; gap: .5rem; text-align: center; padding: 1rem; }
+.rf-banner { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .75rem 1rem; background: var(--danger); color: var(--bg); }

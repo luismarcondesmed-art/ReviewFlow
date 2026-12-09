@@ -59,6 +59,8 @@ Cada etapa é pequena de propósito: termina com algo que funciona e passa na CI
 
 ## Navegação da 3.0
 
+Plano detalhado da interface (telas, interações, identidade visual, componentes): [REVIEWFLOW-3.0-INTERFACE.md](REVIEWFLOW-3.0-INTERFACE.md).
+
 | Aba | O que reúne da 2.0 |
 | --- | --- |
 | **Hoje** | Meu dia, Agenda e To-Do |
@@ -74,3 +76,4 @@ Saem: a aba ChatGPT (vira o botão de prompt dentro de Cronograma e Flashcards),
 - **Etapa 1 — Fundação**: concluída em 09/12/2026 (PR #6). Resultado em [REVIEWFLOW-3.0-INVENTARIO.md](REVIEWFLOW-3.0-INVENTARIO.md).
 - **Etapa 2 — Modelo de dados**: concluída em 09/12/2026 (PRs #7 e #8). A revisão do PR #8 trocou o IndexedDB feito à mão pelo Firestore offline, criou Matéria e Simulado, pôs as regras do Firestore no repositório e o lint no código novo. Veja [MODELO-DE-DADOS-3.0.md](MODELO-DE-DADOS-3.0.md) e [FORMATO-CRONOGRAMA.md](FORMATO-CRONOGRAMA.md).
 - **Etapa 3 — Base do app 3.0**: concluída em 09/12/2026 (PR #9). A prévia abre em `/nova`. O Tailwind 4 passou para a etapa 4: ele não convive com o Tailwind 3 da 2.0 no mesmo build, e a escolha faz mais sentido junto com o visual novo. Por enquanto a 3.0 usa um CSS neutro e mínimo.
+- **Rodada de correções (etapas 1–3)**: concluída em 09/12/2026 (PR #10). Regras do Firestore publicadas e testadas na API (13 casos). Corrigidos: datas em UTC nas estatísticas da 2.0 à noite, IDs de cronograma inseguros para o Firestore, falhas de gravação silenciosas, risco de sobrescrever o perfil com o padrão e a tela Hoje que não virava o dia.

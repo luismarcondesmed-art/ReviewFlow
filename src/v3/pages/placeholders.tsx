@@ -1,6 +1,6 @@
-import { PROFILE_ID } from '../../domain/entities';
 import { useCollection } from '../data/useCollection';
 import { useRepository } from '../data/RepositoryProvider';
+import { useProfile } from '../data/useProfile';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -31,8 +31,7 @@ export function ProgressoPage() {
 
 export function AjustesPage() {
   const { mode, uid } = useRepository();
-  const profiles = useCollection('profile');
-  const profile = profiles?.find(p => p.id === PROFILE_ID);
+  const profile = useProfile()?.profile;
   return (
     <section aria-labelledby="ajustes-title">
       <h1 id="ajustes-title">Ajustes</h1>

@@ -61,7 +61,7 @@ export function CronogramaPage() {
       <h2>Importar JSON</h2>
       <form onSubmit={onSubmit} className="rf-form">
         <label htmlFor="schedule-file">Arquivo .json</label>
-        <input id="schedule-file" type="file" accept="application/json,.json" onChange={e => void onFile(e.target.files?.[0])} />
+        <input id="schedule-file" type="file" accept="application/json,.json" onChange={e => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
         <label htmlFor="schedule-json">Ou cole o JSON</label>
         <textarea id="schedule-json" rows={8} value={text} onChange={e => setText(e.target.value)} spellCheck={false} />
         <button type="submit" disabled={busy || !text.trim()}>{busy ? 'Importando…' : 'Importar'}</button>

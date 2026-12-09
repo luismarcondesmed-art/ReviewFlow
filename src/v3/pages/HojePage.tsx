@@ -1,11 +1,11 @@
-import { localDate } from '../../domain/dates';
 import type { Lesson } from '../../domain/entities';
 import { useCollection } from '../data/useCollection';
 import { useRepository } from '../data/RepositoryProvider';
+import { useToday } from '../data/useToday';
 
 export function HojePage() {
   const { repo } = useRepository();
-  const today = localDate();
+  const today = useToday();
   const lessons = useCollection('lessons', { field: 'date', equals: today });
   const topics = useCollection('topics');
   const dueTopics = topics?.filter(t => t.memory && t.memory.dueAt <= today).length;

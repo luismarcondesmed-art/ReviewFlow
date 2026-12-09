@@ -111,3 +111,38 @@ describe('parseSchedule', () => {
     expect(result.ok && result.warnings).toEqual([]);
   });
 });
+
+describe('ids safe for Firestore', () => {
+  it('rewrites unsafe explicit ids and keeps lesson keys within the rules limit', async () => {
+    const { lessonKey } = await import('./toEntities');
+    const long = 'x'.repeat(250);
+    const result = parseSchedule({
+      id: 'curso/2027 turma A',
+      title: 'Curso',
+      blocks: [{ id: '../semana', title: 'S1', lessons: [
+        { id: 'aula/01', title: 'A', subject: 'X' },
+        { id: long, title: 'B', subject: 'X' },
+      ] }],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { schedule } = result;
+    expect(schedule.id).toBe('curso-2027-turma-a');
+    expect(schedule.blocks[0].id).toBe('semana');
+    const ids = lessonsOf(schedule).map(l => l.id);
+    expect(ids[0]).toBe('aula-01');
+    expect(ids[1]).toHaveLength(80);
+    expect(result.warnings.filter(w => w.path.endsWith('.id'))).toHaveLength(4);
+    for (const id of ids) {
+      const key = lessonKey(schedule.id, id);
+      expect(key.length).toBeLessThanOrEqual(300);
+      expect(key).not.toContain('/');
+    }
+  });
+
+  it('keeps safe explicit ids untouched', () => {
+    const result = parseSchedule({ id: 'trf-2027_v2.1', title: 'T', blocks: [{ title: 'S', lessons: [{ id: 'DC.01', title: 'A', subject: 'X' }] }] });
+    expect(result.ok && result.schedule.id).toBe('trf-2027_v2.1');
+    expect(result.ok && lessonsOf(result.schedule)[0].id).toBe('DC.01');
+  });
+});

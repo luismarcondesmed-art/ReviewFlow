@@ -49,4 +49,5 @@ npm run build          # bundle + service worker
 
 - Mudar o formato dos dados exige migração versionada em `localStore` (subir `SCHEMA_VERSION`) e compatibilidade com backups (`services/backup.ts`) e com a sincronização.
 - Nunca deixe o app abrir vazio por falha de armazenamento: o usuário acha que perdeu os dados e passa a editar sobre um estado errado. Prefira mostrar uma tela de erro (veja `StorageFailure` em `src/index.tsx`).
-- Regras do Firestore em `firebase/firestore.rules` (2.0 + 3.0). Ainda não publicadas: compare com as regras ativas no console antes de publicar (etapa 8).
+- Regras do Firestore em `firebase/firestore.rules` (2.0 + 3.0), publicadas em 09/12/2026. Mudou o arquivo? Publique de novo no console (ou `firebase deploy --only firestore:rules`) e teste os casos de permissão.
+- Datas do dia: use `toLocalDateStr` (2.0) ou `localDate` (3.0, `src/domain/dates.ts`). Nunca `toISOString()` para obter o dia: é UTC e vira o dia seguinte depois das 21h em Brasília.

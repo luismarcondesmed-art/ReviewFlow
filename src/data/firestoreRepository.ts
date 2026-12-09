@@ -13,7 +13,25 @@ const BATCH_LIMIT = 400; // Firestore allows 500 writes per batch.
 
 export class RepositoryUnavailableError extends Error {}
 
-export async function createFirestoreRepository(config: FirebaseOptions, clock: () => number = Date.now) {
+export interface FirestoreRepositoryOptions {
+  clock?: () => number;
+  /**
+   * Called when the server rejects a write (rules, quota). The local cache rolls the change back, so
+   * the UI must tell the user; callers that ignore `synced` would otherwise never notice.
+   */
+  onWriteError?: (error: unknown) => void;
+}
+
+export async function createFirestoreRepository(config: FirebaseOptions, options: FirestoreRepositoryOptions = {}) {
+  const clock = options.clock ?? Date.now;
+  const reportFailure = (synced: Promise<void>) => {
+    // Attaching a handler also keeps an ignored rejection from surfacing as "unhandled".
+    synced.catch(error => {
+      console.error('[reviewflow3] write rejected', error);
+      options.onWriteError?.(error);
+    });
+    return synced;
+  };
   if (!config.apiKey || !config.projectId) throw new RepositoryUnavailableError('Firebase não configurado.');
   const [{ initializeApp, getApps }, { getAuth, signInAnonymously }, fs] = await Promise.all([
     import('firebase/app'), import('firebase/auth'), import('firebase/firestore'),
@@ -73,11 +91,11 @@ export async function createFirestoreRepository(config: FirebaseOptions, clock: 
     },
     put(collection, rows) {
       const stamped = stamp(rows, clock());
-      const synced = commitInBatches((batch, i) => batch.set(fs.doc(col(collection), stamped[i].id), stamped[i]), stamped.length);
+      const synced = reportFailure(commitInBatches((batch, i) => batch.set(fs.doc(col(collection), stamped[i].id), stamped[i]), stamped.length));
       return { rows: stamped as never, synced };
     },
     remove(collection, ids) {
-      return { synced: commitInBatches((batch, i) => batch.delete(fs.doc(col(collection), ids[i])), ids.length) };
+      return { synced: reportFailure(commitInBatches((batch, i) => batch.delete(fs.doc(col(collection), ids[i])), ids.length)) };
     },
   };
   return { repo, uid };
