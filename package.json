@@ -18,7 +18,8 @@
     "desktop:dev": "npm run desktop:runtime && npm run build && electron .",
     "desktop:pack": "npm run desktop:runtime && npm run build && electron-builder --win --dir",
     "desktop:build": "npm run desktop:runtime && npm run build && electron-builder --win portable",
-    "desktop:runtime": "node node_modules/electron/install.js"
+    "desktop:runtime": "node node_modules/electron/install.js",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -31,17 +32,23 @@
     "qrcode.react": "^4.2.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
+    "react-router": "^8.5.4",
     "sonner": "^2.0.7",
     "ts-fsrs": "^6.0.1"
   },
   "devDependencies": {
+    "@babel/core": "^7.29.17",
     "@biomejs/biome": "2.6.10",
+    "@playwright/test": "^1.65.2",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@types/babel__core": "^7.20.5",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^26.6.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.6.1",
+    "babel-plugin-react-compiler": "^1.0.0",
     "electron": "^45.0.0",
     "electron-builder": "^26.15.3",
     "fake-indexeddb": "^6.2.9",

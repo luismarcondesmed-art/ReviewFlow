@@ -1,0 +1,69 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+
+test('opens on Hoje and moves between the four tabs', async ({ page }) => {
+  await page.goto('/nova/');
+  await expect(page).toHaveURL(/\/nova\/hoje$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
+  await expect(page.getByText('Modo local')).toBeVisible();
+
+  const tabs = page.getByRole('navigation', { name: 'Seções' });
+  for (const name of ['Cronograma', 'Revisar', 'Progresso', 'Hoje']) {
+    await tabs.getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  }
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Progresso' })).toBeVisible();
+});
+
+test('unknown routes fall back to Hoje', async ({ page }) => {
+  await page.goto('/nova/nao-existe');
+  await expect(page).toHaveURL(/\/nova\/hoje$/);
+});
+
+test('settings show the default profile', async ({ page }) => {
+  await page.goto('/nova/ajustes');
+  await expect(page.getByText('Local, só nesta aba')).toBeVisible();
+  await expect(page.getByText('90%')).toBeVisible();
+});
+
+test('imports a schedule from pasted JSON and reports errors in plain language', async ({ page }) => {
+  await page.goto('/nova/cronograma');
+  await expect(page.getByText('Nenhum cronograma ainda.')).toBeVisible();
+
+  const input = page.getByLabel('Ou cole o JSON');
+  await input.fill('{ "title": ');
+  await page.getByRole('button', { name: 'Importar' }).click();
+  await expect(page.getByRole('alert')).toContainText('não é um JSON válido');
+
+  const example = await readFile('docs/cronograma-exemplo.json', 'utf8');
+  await input.fill(example);
+  await page.getByRole('button', { name: 'Importar' }).click();
+  await expect(page.getByRole('status')).toContainText('4 aula(s) nova(s)');
+  await expect(page.getByRole('list', { name: 'Cronogramas' })).toContainText('Direito Constitucional — TRF 2027');
+  await expect(page.getByRole('list', { name: 'Cronogramas' })).toContainText('4 aulas');
+
+  // Same file again: nothing duplicated.
+  await input.fill(example);
+  await page.getByRole('button', { name: 'Importar' }).click();
+  await expect(page.getByRole('status')).toContainText('0 aula(s) nova(s)');
+  await expect(page.getByRole('list', { name: 'Cronogramas' })).toContainText('4 aulas');
+});
+
+test('marks today\'s lesson as done', async ({ page }) => {
+  const today = new Date();
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const schedule = {
+    title: 'Teste', blocks: [{ title: 'Semana 1', lessons: [{ title: 'Limites', subject: 'Cálculo', date, durationMinutes: 50 }] }],
+  };
+  await page.goto('/nova/cronograma');
+  await page.getByLabel('Ou cole o JSON').fill(JSON.stringify(schedule));
+  await page.getByRole('button', { name: 'Importar' }).click();
+  await expect(page.getByRole('status')).toContainText('1 aula(s) nova(s)');
+
+  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Hoje' }).click();
+  const lesson = page.getByRole('checkbox', { name: 'Limites' });
+  await expect(lesson).not.toBeChecked();
+  await lesson.check();
+  await expect(lesson).toBeChecked();
+});

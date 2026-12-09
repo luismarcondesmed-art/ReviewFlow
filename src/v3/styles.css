@@ -1,0 +1,64 @@
+/* Neutral scaffolding for the 3.0 preview. The real identity (serif type, palette, motion) is stage 4. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f6f3, #141414);
+  --fg: light-dark(#1c1c1c, #ececec);
+  --muted: light-dark(#6b6b6b, #9a9a9a);
+  --line: light-dark(#dedbd4, #2c2c2c);
+  --accent: light-dark(#2f5d50, #8cc7b4);
+  --danger: light-dark(#a3261f, #ff8f87);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+a { color: inherit; }
+button, input, textarea { font: inherit; }
+button {
+  padding: .5rem 1rem; border-radius: .5rem; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--bg); cursor: pointer;
+}
+button:disabled { opacity: .5; cursor: default; }
+textarea { width: 100%; font-family: ui-monospace, monospace; font-size: .85rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.rf-shell { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; }
+.rf-header { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
+.rf-brand { font-weight: 600; }
+.rf-brand small { color: var(--muted); font-weight: 400; }
+.rf-badge { font-size: .75rem; padding: .1rem .5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+.rf-settings { margin-left: auto; text-decoration: none; color: var(--muted); }
+.rf-settings.active { color: var(--accent); }
+.rf-main { padding: 1rem; width: 100%; max-width: 48rem; margin: 0 auto; }
+
+/* Bottom tab bar on phones; a top row on wider screens. */
+.rf-tabs {
+  position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--line); background: var(--bg);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.rf-tabs a { padding: .8rem .25rem; text-align: center; text-decoration: none; color: var(--muted); }
+.rf-tabs a.active { color: var(--accent); font-weight: 600; box-shadow: inset 0 2px 0 var(--accent); }
+@media (min-width: 48rem) {
+  .rf-shell { grid-template-rows: auto auto 1fr; }
+  .rf-tabs { grid-row: 2; position: static; border-top: 0; border-bottom: 1px solid var(--line); max-width: 48rem; width: 100%; margin: 0 auto; }
+  .rf-tabs a.active { box-shadow: inset 0 -2px 0 var(--accent); }
+  .rf-main { grid-row: 3; }
+}
+
+.rf-muted { color: var(--muted); }
+.rf-list { list-style: none; padding: 0; margin: 0; }
+.rf-list li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.rf-form { display: grid; gap: .5rem; justify-items: start; }
+.rf-form textarea { justify-self: stretch; }
+.rf-error { color: var(--danger); }
+.rf-ok { color: var(--accent); }
+.rf-facts { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1rem; }
+.rf-facts dt { color: var(--muted); }
+.rf-facts dd { margin: 0; }
+.rf-center { min-height: 100dvh; display: grid; place-content: center; gap: .5rem; text-align: center; padding: 1rem; }
