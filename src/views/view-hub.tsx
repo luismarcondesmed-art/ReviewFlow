@@ -15,13 +15,14 @@ PlayCircle,Plus,
 Target,
 X
 } from 'lucide-react';
-import React,{ useEffect,useState } from 'react';
+import React,{ Suspense,lazy,useEffect,useState } from 'react';
 import {
 FutureLoadWidget,
 HeatmapWidget,SimuladosMiniWidget,
-SmartSuggestions,
-WeeklyGoalsWidget
+SmartSuggestions
 } from '../components';
+// Goals carry framer-motion; load them only when the Metas tool opens.
+const WeeklyGoalsWidget = lazy(() => import('../components/WeeklyGoalsWidget').then(m => ({ default: m.WeeklyGoalsWidget })));
 import type { StudyTool, WorkspaceView } from '../components/AppShell';
 import { TodoToday } from '../components/TodoToday';
 import { Review,Simulado,Topic,UserConfig } from '../types';
@@ -203,7 +204,7 @@ export const HubView = ({
           {routineOpen && <>
           <div className="journal-tool-tabs" role="tablist" aria-label="Ferramentas de estudo">{tools.map(item => <button key={item.id} id={'tool-' + item.id} role="tab" aria-selected={tool === item.id} aria-controls="journal-tool-panel" tabIndex={tool === item.id ? 0 : -1} onKeyDown={e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const next = tools[(tools.findIndex(t => t.id === tool) + (e.key === 'ArrowRight' ? 1 : tools.length - 1)) % tools.length]; setTool(next.id); document.getElementById('tool-' + next.id)?.focus(); e.preventDefault(); } }} onClick={() => setTool(item.id)}><item.icon size={16} />{item.label}</button>)}</div>
           <div className="journal-tools" id="journal-tool-panel" role="tabpanel" aria-labelledby={'tool-' + tool}>
-            {tool === 'goals' && <WeeklyGoalsWidget topics={activeTopics} simulados={activeSimulados} config={config} />}
+            {tool === 'goals' && <Suspense fallback={null}><WeeklyGoalsWidget topics={activeTopics} simulados={activeSimulados} config={config} /></Suspense>}
             {tool === 'exams' && <><button className="rf-text-button" onClick={onAddSimulado}><Plus size={16} /> Registrar simulado</button><SimuladosMiniWidget simulados={activeSimulados} targetAccuracy={config.targetAccuracy || 80} onAdd={onAddSimulado || (() => {})} /></>}
             {tool === 'rhythm' && <HeatmapWidget topics={activeTopics} simulados={activeSimulados} />}
             {tool === 'suggestions' && <SmartSuggestions topics={filtered} onReview={onReview} />}
