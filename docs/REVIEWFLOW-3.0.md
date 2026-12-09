@@ -39,7 +39,7 @@ Transformar o ReviewFlow num app pronto para o dia a dia de **qualquer estudante
 
 ## Etapas
 
-Cada etapa sai em uma branch a partir da `main`, com PR, CI verde e Auto-fix ligado. O merge é sempre feito pelo dono do projeto.
+Cada etapa sai em uma branch a partir da `main`, com PR, CI verde e Auto-fix ligado. O Claude faz o merge quando a CI está verde e a mudança foi verificada.
 
 | # | Etapa | Entrega principal |
 | --- | --- | --- |
@@ -54,6 +54,7 @@ Cada etapa sai em uma branch a partir da `main`, com PR, CI verde e Auto-fix lig
 
 As etapas 3 e 4/5 podem se sobrepor: as telas novas de cronograma e flashcards já nascem no design system novo, em vez de reaproveitar as telas da 2.0.
 
-## Primeira etapa
+## Andamento
 
-Escolhida em 09/12/2026: **etapa 1 — Fundação**, porque toda etapa seguinte depende de uma base dividida e atualizada. Começa depois do merge do PR #4 (IndexedDB + `CLAUDE.md`).
+- **Etapa 1 — Fundação**: concluída em 09/12/2026 (PR #6), com o FSRS-7. Resultado e pendências em [REVIEWFLOW-3.0-INVENTARIO.md](REVIEWFLOW-3.0-INVENTARIO.md).
+- **Etapa 2 — Modelo de dados**: entidades, banco `reviewflow3` e formato de cronograma v1. Veja [MODELO-DE-DADOS-3.0.md](MODELO-DE-DADOS-3.0.md) e [FORMATO-CRONOGRAMA.md](FORMATO-CRONOGRAMA.md). O modelo novo não preserva o formato de aulas da 2.0; trazer dados antigos fica para a etapa 8.

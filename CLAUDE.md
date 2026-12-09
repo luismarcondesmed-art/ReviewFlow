@@ -32,6 +32,7 @@ npm run build          # bundle + service worker
 - `src/views/view-*.tsx`: telas carregadas sob demanda (lazy). `src/modals/`: um arquivo por modal, carregado na primeira abertura via `MountWhenOpened` (use `portal` para modais abertos de dentro de uma tela: a área de trabalho tem `transform`/`backdrop-filter` e prende `position: fixed`). `src/components/`, `src/utils/`.
 - Cronogramas prontos (`medcofSchedule`, `medreviewSchedule`, `estrategiaSchedule`, `fafipaSchedule`) são dados grandes embutidos no código, cada um num chunk carregado por `services/schedulePresets.ts` (`useSchedulePreset`). Não importe esses arquivos estaticamente.
 - `api/ai/[action].ts`: rota reservada que hoje responde 503. A IA fica desativada (`VITE_ENABLE_AI=false`) e não há chave de provedor no frontend.
+- 3.0 (em construção, ainda não ligada às telas): tipos em `src/domain/` (entidades, formato de cronograma v1 com validador), banco IndexedDB novo `reviewflow3` em `src/data/studyDb.ts` (uma store por entidade). Veja [docs/MODELO-DE-DADOS-3.0.md](docs/MODELO-DE-DADOS-3.0.md) e [docs/FORMATO-CRONOGRAMA.md](docs/FORMATO-CRONOGRAMA.md).
 - `desktop/`: Electron (`main.cjs`, `security.cjs` com testes `node --test`).
 
 ## Convenções
