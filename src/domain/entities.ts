@@ -1,18 +1,21 @@
-// ReviewFlow 3.0 data model. Every record is one row in its own IndexedDB store (see data/studyDb.ts)
-// and carries the sync fields: stable id, updatedAt for last-write-wins merges and a `deleted`
-// tombstone instead of hard deletes.
+// ReviewFlow 3.0 data model. Each entity type is one collection (Firestore: users/{uid}/{collection}),
+// see data/repository.ts. Firestore handles offline writes, conflicts and deletions, so records carry
+// no tombstones or sync bookkeeping: only a stable id and creation/update times.
 
 import type { ScheduleExtra, SchedulePriority, ScheduleTrack } from './schedule/format';
+import { slug } from './schedule/format';
 
 export interface Entity {
   id: string;
   createdAt: number;
   updatedAt: number;
-  deleted?: boolean;
 }
 
 /** YYYY-MM-DD in the user's local time zone. */
 export type LocalDate = string;
+
+/** Minutes available per weekday, index 0 = Sunday. */
+export type WeeklyMinutes = [number, number, number, number, number, number, number];
 
 /** FSRS memory state stored on anything that is reviewed (topics and flashcards). */
 export interface MemoryState {
@@ -26,15 +29,24 @@ export interface MemoryState {
   lastReviewAt?: LocalDate;
 }
 
-/** Single row (id "me"): who is studying and how. */
+/** Single document (id "me"): who is studying and how. */
 export interface Profile extends Entity {
   name?: string;
   track?: ScheduleTrack;
   examDate?: LocalDate;
-  /** Study time available per weekday, minutes (index 0 = Sunday). */
-  dailyMinutes?: [number, number, number, number, number, number, number];
+  /** Study time available per weekday; drives the daily load estimate. */
+  weeklyMinutes: WeeklyMinutes;
   fsrs: { desiredRetention: number; maximumIntervalDays: number };
   activeScheduleId?: string;
+}
+
+/** A discipline ("Cálculo I", "Direito Constitucional", "Cardiologia"), shared by schedules, topics and decks. */
+export interface Subject extends Entity {
+  name: string;
+  area?: string;
+  /** Palette token chosen by the design system (stage 4), not a raw colour. */
+  color?: string;
+  archived?: boolean;
 }
 
 export type ScheduleOrigin = 'preset' | 'import' | 'manual';
@@ -66,11 +78,11 @@ export type LessonStatus = 'pending' | 'done' | 'skipped';
 export interface Lesson extends Entity {
   scheduleId: string;
   blockId: string;
-  /** Lesson id inside the schedule file; `id` is `${scheduleId}/${sourceId}`. */
+  /** Lesson id inside the schedule file; `id` is `${scheduleId}~${sourceId}`. */
   sourceId: string;
   order: number;
   title: string;
-  subject: string;
+  subjectId: string;
   area?: string;
   teacher?: string;
   date?: LocalDate;
@@ -84,13 +96,13 @@ export interface Lesson extends Entity {
   doneAt?: number;
 }
 
-/** Something the student reviews with spaced repetition (usually born from one or more lessons). */
+/** Something reviewed with spaced repetition, usually born from one or more lessons. */
 export interface Topic extends Entity {
   title: string;
-  subject: string;
-  area?: string;
+  subjectId: string;
   lessonIds: string[];
   tags?: string[];
+  /** Short notes and one link replace the 2.0 Notion tab. */
   notes?: string;
   link?: string;
   memory?: MemoryState;
@@ -98,15 +110,15 @@ export interface Topic extends Entity {
 
 export type SessionKind = 'lesson' | 'review' | 'flashcards' | 'free';
 
-/** Time actually spent studying; feeds the daily load estimate and statistics. */
+/** Time actually studied (from the focus timer or logged by hand); feeds the load estimate and progress. */
 export interface StudySession extends Entity {
   date: LocalDate;
   kind: SessionKind;
   minutes: number;
+  subjectId?: string;
   lessonId?: string;
   topicId?: string;
   deckId?: string;
-  notes?: string;
 }
 
 export type ReviewRating = 1 | 2 | 3 | 4; // again, hard, good, easy
@@ -123,10 +135,20 @@ export interface Review extends Entity {
   durationSeconds?: number;
 }
 
+/** A mock exam or question set (2.0 "Simulados"), shown under Progresso. */
+export interface Exam extends Entity {
+  title: string;
+  date: LocalDate;
+  total: number;
+  correct: number;
+  subjectIds?: string[];
+  notes?: string;
+}
+
 export interface Deck extends Entity {
   title: string;
   description?: string;
-  subject?: string;
+  subjectId?: string;
   topicId?: string;
 }
 
@@ -140,33 +162,31 @@ export interface Card extends Entity {
 
 export interface EntityTypes {
   profile: Profile;
+  subjects: Subject;
   schedules: Schedule;
   lessons: Lesson;
   topics: Topic;
   sessions: StudySession;
   reviews: Review;
+  exams: Exam;
   decks: Deck;
   cards: Card;
 }
-export type StoreName = keyof EntityTypes;
+export type CollectionName = keyof EntityTypes;
 
-/** Secondary indexes per store; queries go through these instead of full scans. */
-export const STORE_INDEXES: { [K in StoreName]: readonly (keyof EntityTypes[K] & string)[] } = {
-  profile: [],
-  schedules: ['updatedAt'],
-  lessons: ['scheduleId', 'date', 'updatedAt'],
-  topics: ['updatedAt'],
-  sessions: ['date', 'updatedAt'],
-  reviews: ['targetId', 'date', 'updatedAt'],
-  decks: ['updatedAt'],
-  cards: ['deckId', 'updatedAt'],
-};
+export const COLLECTIONS: readonly CollectionName[] = [
+  'profile', 'subjects', 'schedules', 'lessons', 'topics', 'sessions', 'reviews', 'exams', 'decks', 'cards',
+];
 
 export const PROFILE_ID = 'me';
 
 export const newId = () => globalThis.crypto.randomUUID();
 
+/** Subjects are keyed by name so every schedule that mentions "Cálculo I" points at the same one. */
+export const subjectIdFor = (name: string) => slug(name);
+
 export const defaultProfile = (now: number): Profile => ({
   id: PROFILE_ID, createdAt: now, updatedAt: now,
+  weeklyMinutes: [0, 120, 120, 120, 120, 120, 60],
   fsrs: { desiredRetention: 0.9, maximumIntervalDays: 365 },
 });

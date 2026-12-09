@@ -9,7 +9,7 @@ Planejamento da 3.0: escopo e etapas em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW
 ```sh
 npm ci                 # Node 24
 npm run dev            # http://localhost:3000 (config de preview em .claude/launch.json)
-npm run lint           # tsc --noEmit
+npm run lint           # tsc --noEmit + Biome (só no código da 3.0: src/domain, src/data)
 npm test               # vitest (src/**/*.test.ts, ambiente node)
 npm run check          # lint + testes + checagem do desktop — rodar antes de commitar
 npm run build          # bundle + service worker
@@ -32,13 +32,14 @@ npm run build          # bundle + service worker
 - `src/views/view-*.tsx`: telas carregadas sob demanda (lazy). `src/modals/`: um arquivo por modal, carregado na primeira abertura via `MountWhenOpened` (use `portal` para modais abertos de dentro de uma tela: a área de trabalho tem `transform`/`backdrop-filter` e prende `position: fixed`). `src/components/`, `src/utils/`.
 - Cronogramas prontos (`medcofSchedule`, `medreviewSchedule`, `estrategiaSchedule`, `fafipaSchedule`) são dados grandes embutidos no código, cada um num chunk carregado por `services/schedulePresets.ts` (`useSchedulePreset`). Não importe esses arquivos estaticamente.
 - `api/ai/[action].ts`: rota reservada que hoje responde 503. A IA fica desativada (`VITE_ENABLE_AI=false`) e não há chave de provedor no frontend.
-- 3.0 (em construção, ainda não ligada às telas): tipos em `src/domain/` (entidades, formato de cronograma v1 com validador), banco IndexedDB novo `reviewflow3` em `src/data/studyDb.ts` (uma store por entidade). Veja [docs/MODELO-DE-DADOS-3.0.md](docs/MODELO-DE-DADOS-3.0.md) e [docs/FORMATO-CRONOGRAMA.md](docs/FORMATO-CRONOGRAMA.md).
+- 3.0 (em construção, ainda sem telas): tipos em `src/domain/` (entidades, formato de cronograma v1 com validador); dados via `StudyRepository` em `src/data/`, com implementação no Firestore offline (`users/{uid}/{coleção}`, conta anônima) e em memória para testes. Sem IndexedDB próprio nem sincronização manual, e sem importar dados da 2.0. Plano em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW-3.0.md); modelo em [docs/MODELO-DE-DADOS-3.0.md](docs/MODELO-DE-DADOS-3.0.md).
 - `desktop/`: Electron (`main.cjs`, `security.cjs` com testes `node --test`).
 
 ## Convenções
 
 - O repositório guarda LF; no Windows a cópia de trabalho usa CRLF (`core.autocrlf=true`). Edições por script devem lidar com `\r\n`.
 - TypeScript com `strict: true` (lib ES2022). Código novo sem `any`.
+- Código novo da 3.0 passa no Biome (`biome.json`); ao criar pastas da 3.0, inclua-as em `files.includes`.
 - Testes ficam ao lado do serviço (`*.test.ts`). Para IndexedDB use `fake-indexeddb`.
 - Commits: mensagem convencional (`feat:`, `fix:`, `chore:`). O Git local usa a identidade do dono do repositório.
 - A CI do GitHub (`.github/workflows/ci.yml`) roda `npm run check` e `npm run build`. A Vercel faz o deploy da `main` e cria previews dos PRs. O build do Cloudflare Workers foi desconectado em 09/12/2026.
@@ -47,4 +48,4 @@ npm run build          # bundle + service worker
 
 - Mudar o formato dos dados exige migração versionada em `localStore` (subir `SCHEMA_VERSION`) e compatibilidade com backups (`services/backup.ts`) e com a sincronização.
 - Nunca deixe o app abrir vazio por falha de armazenamento: o usuário acha que perdeu os dados e passa a editar sobre um estado errado. Prefira mostrar uma tela de erro (veja `StorageFailure` em `src/index.tsx`).
-- Regras do Firestore não estão neste repositório e não foram auditadas (pendência P0).
+- Regras do Firestore em `firebase/firestore.rules` (2.0 + 3.0). Ainda não publicadas: compare com as regras ativas no console antes de publicar (etapa 8).
