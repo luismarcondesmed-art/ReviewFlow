@@ -5,6 +5,7 @@ import { updateDifficultyFlags,updateTopicSchedule } from './services/topicEditi
 import { applyAccent } from './utils/accent';
 import { WorkspaceActions, type WorkspaceAction, planTopic, viewFromHash } from './services/workspace';
 import { safeNotionURL } from './utils/notion';
+import { localStore } from './services/localStore';
 import { applyBackground,backgroundIsDark,validBackground } from './utils/background';
 
 import {
@@ -90,9 +91,9 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
                                 Recarregar Página
                             </button>
                             <button 
-                                onClick={() => {
+                                onClick={async () => {
                                     try {
-                                        const raw = Object.fromEntries(Object.keys(localStorage).filter(key => key.startsWith('reviewflow_')).map(key => [key, localStorage.getItem(key)]));
+                                        const raw = await localStore.exportAll();
                                         const url = URL.createObjectURL(new Blob([JSON.stringify({ recoveryVersion: 1, raw }, null, 2)], { type: 'application/json' }));
                                         const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'reviewflow-recuperacao.json'; anchor.click(); URL.revokeObjectURL(url);
                                     } catch { window.alert('Não foi possível exportar. Mantenha esta aba aberta para recuperar os dados.'); }
@@ -580,7 +581,7 @@ function AppContent() {
             try {
                 const data = JSON.parse(ev.target?.result as string);
                 validateBackup(data);
-                localStorage.setItem('reviewflow_pre_import_backup_' + Date.now(), JSON.stringify({ topics, simulados, config, scheduleProgress, dailyNotes }));
+                localStore.set('reviewflow_pre_import_backup_' + Date.now(), JSON.stringify({ topics, simulados, config, scheduleProgress, dailyNotes }));
                 const importedAt = Math.max(Date.now(), ...topics.map(t => t.updatedAt || 0), ...simulados.map(s => s.updatedAt || 0)) + 1;
                 setTopics([...data.topics.map(t => ({ ...t, updatedAt: importedAt })), ...topics.filter(t => !data.topics.some(imported => imported.id === t.id)).map(t => ({ ...t, deleted: true, updatedAt: importedAt }))]);
                 if (data.simulados) setSimulados([...data.simulados.map(s => ({ ...s, updatedAt: importedAt })), ...simulados.filter(s => !data.simulados!.some(imported => imported.id === s.id)).map(s => ({ ...s, deleted: true, updatedAt: importedAt }))]);

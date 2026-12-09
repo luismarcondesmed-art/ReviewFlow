@@ -6,15 +6,19 @@ import { syncErrorMessage } from '../services/syncSafety';
 import { parseSyncMeta,fastSync,nextSyncTime, prioritySyncProfile,stableJSON,syncInterval,validSyncCode,type SyncMeta } from '../services/syncPolicy';
 import { ScheduleProgress,Simulado,Topic,UserConfig } from '../types';
 import { getTodayStr } from '../utils';
+import { localStore,STUDY_KEYS,SYNC_BASE_KEY } from '../services/localStore';
 
 const defaults: UserConfig = { examDate: '', targetAccuracy: 80, useFSRS: true, fsrsRetention: .9, fsrsMaximumInterval: 730 };
-const storage = { topics: 'reviewflow_v3_data', simulados: 'reviewflow_simulados', config: 'reviewflow_config', scheduleProgress: 'reviewflow_schedule_progress', dailyNotes: 'reviewflow_daily_notes' };
+const storage = STUDY_KEYS;
+const studyKeys: string[] = Object.values(storage);
 const emptyData = (): StudyData => ({ topics: [], simulados: [], config: { ...defaults }, scheduleProgress: {}, dailyNotes: {} });
+// Small settings (sync code, sync meta, lease) stay in localStorage; study data lives in localStore (IndexedDB).
 const readText = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const readData = (key: string) => { try { return localStore.get(key); } catch { return null; } };
 function readLocal(): StudyData {
   const result = emptyData();
   for (const [field, key] of Object.entries(storage)) {
-    const raw = readText(key);
+    const raw = readData(key);
     if (!raw) continue;
     try {
       const value = JSON.parse(raw);
@@ -22,7 +26,7 @@ function readLocal(): StudyData {
       if (!valid) throw new Error('Formato inválido');
       result[field] = field === 'config' ? { ...defaults, ...value } : value;
     } catch {
-      try { localStorage.setItem(key + '_backup_' + Date.now(), raw); } catch { /* Do not destroy the original entry. */ }
+      try { localStore.set(key + '_backup_' + Date.now(), raw); } catch { /* Do not destroy the original entry. */ }
       toast.error('Dados locais inválidos: ' + field, { description: 'Exporte um backup antes de continuar.' });
       throw new Error('Dados locais inválidos. Use a recuperação de backup antes de continuar.');
     }
@@ -31,7 +35,7 @@ function readLocal(): StudyData {
 }
 function loadBase(): Partial<StudyData> {
   try {
-    const saved = JSON.parse(readText('reviewflow_last_synced_state') || JSON.stringify({ config: defaults }));
+    const saved = JSON.parse(readData(SYNC_BASE_KEY) || JSON.stringify({ config: defaults }));
     return Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, typeof v === 'string' ? JSON.parse(v || '{}') : v]));
   } catch { return {}; }
 }
@@ -40,7 +44,7 @@ function readMeta(code: string): SyncMeta {
 }
 export const useSync = () => {
   const [initial] = useState(readLocal);
-  const [initialStorage] = useState(() => new Map(Object.values(storage).map(key => [key, readText(key)])));
+  const [initialStorage] = useState(() => new Map(studyKeys.map(key => [key, readData(key)])));
   const persistedStorage = useRef(initialStorage);
   const [topics, setTopics] = useState<Topic[]>(initial.topics);
   const [simulados, setSimulados] = useState<Simulado[]>(initial.simulados);
@@ -84,15 +88,15 @@ export const useSync = () => {
     if (syncing.current) { toast.error('Aguarde a sincronização terminar antes de trocar o código.'); return; }
     if (!validSyncCode(key)) { toast.error('Use até 128 letras, números, hífens ou sublinhados.'); return; }
     try {
-      if (keyRef.current) localStorage.setItem('reviewflow_account_backup_' + Date.now(), JSON.stringify({ key: keyRef.current, ...stateRef.current }));
+      if (keyRef.current) localStore.set('reviewflow_account_backup_' + Date.now(), JSON.stringify({ key: keyRef.current, ...stateRef.current }));
       localStorage.setItem('reviewflow_sync_key', key);
       if (keyRef.current && key) {
         const next = emptyData();
-        for (const [field, storageKey] of Object.entries(storage)) localStorage.setItem(storageKey, JSON.stringify(next[field]));
+        for (const [field, storageKey] of Object.entries(storage)) localStore.set(storageKey, JSON.stringify(next[field]));
         persisted.current = next; apply(next);
       }
       lastSynced.current = { config: { ...defaults } };
-      localStorage.removeItem('reviewflow_last_synced_state');
+      localStore.remove(SYNC_BASE_KEY);
       keyRef.current = key; updateKey(key); staleAccount.current = false;
       adminRef.current = false; setVerifiedAdmin(false); priorityRef.current = false; setPriorityProfile(false); setLastSyncAt(readMeta(key).lastSuccess);
       setSyncError(''); setStatus('offline');
@@ -126,7 +130,7 @@ export const useSync = () => {
         lastSynced.current = merged;
         adminRef.current = admin; setVerifiedAdmin(admin);
         const now = Date.now(); setLastSyncAt(now);
-        localStorage.setItem('reviewflow_last_synced_state', JSON.stringify(merged));
+        localStore.set(SYNC_BASE_KEY, JSON.stringify(merged));
         localStorage.setItem('reviewflow_sync_meta:' + key, JSON.stringify({ lastAttempt: attempt.lastAttempt, lastSuccess: now, failures: 0 }));
         setStatus(stableJSON(current) === stableJSON(merged) ? 'online' : 'pending');
         if (manual) toast.success('Sincronização concluída.');
@@ -159,12 +163,12 @@ export const useSync = () => {
   useEffect(() => {
     if (!accountUnchanged()) return;
     try {
-      const diskChanged = Object.values(storage).some(key => readText(key) !== persistedStorage.current.get(key));
+      const diskChanged = studyKeys.some(key => readData(key) !== persistedStorage.current.get(key));
       const combined = diskChanged ? mergeStudyData(stateRef.current, readLocal(), persisted.current) : stateRef.current;
       if (stableJSON(combined) !== stableJSON(stateRef.current)) apply(combined);
       for (const [field, key] of Object.entries(storage)) {
         const encoded = JSON.stringify(combined[field]);
-        if (readText(key) !== encoded) localStorage.setItem(key, encoded);
+        if (readData(key) !== encoded) localStore.set(key, encoded);
         persistedStorage.current.set(key, encoded);
       }
       persisted.current = combined;
@@ -176,24 +180,36 @@ export const useSync = () => {
       if (event.key === 'reviewflow_sync_key' && (event.newValue || '') !== keyRef.current) {
         staleAccount.current = true; setStatus('error');
         setSyncError('O código mudou em outra aba. Recarregue esta aba antes de continuar.');
-        toast.info('O código mudou em outra aba. Recarregue para continuar.'); return;
+        toast.info('O código mudou em outra aba. Recarregue para continuar.');
       }
+    };
+    // Study data written by other tabs arrives through localStore (IndexedDB + BroadcastChannel)
+    // or, on the localStorage fallback, through the storage event.
+    const dataChanged = (keys: string[]) => {
       if (!accountUnchanged()) return;
-      if (Object.values(storage).includes(event.key || '')) {
+      if (keys.some(key => studyKeys.includes(key))) {
         try {
           const disk = readLocal();
           const combined = mergeStudyData(stateRef.current, disk, persisted.current);
           persisted.current = disk;
+          for (const key of studyKeys) persistedStorage.current.set(key, readData(key));
           if (stableJSON(combined) !== stableJSON(stateRef.current)) apply(combined);
         } catch { setStatus('error'); setSyncError('Não foi possível ler os dados da outra aba. Exporte um backup.'); }
       }
-      if (event.key === 'reviewflow_last_synced_state') {
+      if (keys.includes(SYNC_BASE_KEY)) {
         lastSynced.current = loadBase();
         setLastSyncAt(readMeta(keyRef.current).lastSuccess);
       }
     };
+    const legacyChanged = (event: StorageEvent) => { if (localStore.engine === 'localStorage' && event.key) dataChanged([event.key]); };
+    const unsubscribe = localStore.subscribe(dataChanged);
+    const unsubscribeErrors = localStore.onError(() => {
+      setStatus('error');
+      toast.error('Não foi possível gravar no banco local', { description: 'Seus dados continuam nesta aba. Exporte um backup nas configurações.' });
+    });
     window.addEventListener('storage', changed);
-    return () => window.removeEventListener('storage', changed);
+    window.addEventListener('storage', legacyChanged);
+    return () => { unsubscribe(); unsubscribeErrors(); window.removeEventListener('storage', changed); window.removeEventListener('storage', legacyChanged); };
   }, []);
   useEffect(() => {
     if (!syncKey) return;

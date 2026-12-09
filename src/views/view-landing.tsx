@@ -11,7 +11,7 @@ export const LandingView = ({ onStart, currentView, onChangeView }: { onStart: (
                     <p>Última atualização: {new Date().toLocaleDateString('pt-BR')}</p>
                     <p>No ReviewFlow, a sua privacidade é uma prioridade. Esta política descreve como coletamos, usamos e protegemos suas informações.</p>
                     <h2>1. Coleta de Dados</h2>
-                    <p>O ReviewFlow armazena a maior parte dos seus dados localmente no seu dispositivo (navegador) através do <code>localStorage</code>. Isso inclui seus temas de estudo, simulados e configurações.</p>
+                    <p>O ReviewFlow armazena a maior parte dos seus dados localmente no seu dispositivo (navegador) através do <code>IndexedDB</code> (preferências pequenas da interface usam o <code>localStorage</code>). Isso inclui seus temas de estudo, simulados e configurações.</p>
                     <p>Se você optar por utilizar a funcionalidade de sincronização, seus dados serão enviados de forma criptografada para nossos servidores (Firebase) associados à sua chave de sincronização.</p>
                     <h2>2. Uso dos Dados</h2>
                     <p>Utilizamos seus dados exclusivamente para fornecer a funcionalidade do aplicativo: agendar suas revisões, gerar estatísticas de desempenho e permitir o acesso em múltiplos dispositivos.</p>

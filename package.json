@@ -43,6 +43,7 @@
     "autoprefixer": "^10.6.1",
     "electron": "^45.0.0",
     "electron-builder": "^26.15.3",
+    "fake-indexeddb": "^6.2.9",
     "postcss": "^8.5.31",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.7.0",
@@ -57,7 +58,7 @@
     "tar": "^7.4.3"
   },
   "main": "desktop/main.cjs",
-  "description": "Planejamento de estudos e revis\u00e3o espa\u00e7ada",
+  "description": "Planejamento de estudos e revisão espaçada",
   "author": "ReviewFlow",
   "build": {
     "appId": "art.medmarcondes.reviewflow",

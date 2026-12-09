@@ -45,7 +45,7 @@ No acervo, a porcentagem de revisões concluídas não representa domínio nem r
 
 1. Auditar e implantar as regras reais do Firestore. Elas não foram fornecidas e não foram alteradas remotamente. A chave atual é um segredo compartilhado: quem a possui pode tentar acessar o mesmo documento. O gerador reduz previsibilidade, mas não substitui contas autenticadas e autorização no servidor. Não habilitar listagem pública de usuários. Não afirmar segurança apenas com base no frontend.
 2. Migrar de um documento com todos os dados para coleções por tema, sessão e cartão. O limite de um documento Firestore e a gravação de arrays inteiros prejudicam anos de histórico. Implementar eventos de revisão com ID estável, resolução por campo e testes com emulador.
-3. Migrar persistência primária para IndexedDB, com migrações versionadas e exportação de segurança. localStorage tem quota pequena, escrita síncrona e é vulnerável à remoção de dados pelo navegador. Múltiplas abas editando o mesmo armazenamento ainda exigem coordenação explícita.
+3. ~~Migrar persistência primária para IndexedDB~~ — feito em `src/services/localStore.ts`: banco `reviewflow` (schema 1), migração única e verificada do localStorage, fallback para localStorage em navegadores sem IndexedDB, coordenação entre abas via BroadcastChannel e pedido de armazenamento persistente. Pendente: dividir os registros em stores por entidade (hoje cada chave antiga virou um valor JSON) e testar em Safari iOS. Texto original: localStorage tem quota pequena, escrita síncrona e é vulnerável à remoção de dados pelo navegador. Múltiplas abas editando o mesmo armazenamento ainda exigem coordenação explícita.
 
 ### P1 — método de estudo e expansão
 
