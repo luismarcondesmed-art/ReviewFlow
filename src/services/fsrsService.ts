@@ -1,5 +1,9 @@
-import { createEmptyCard, fsrs, Rating, type Card } from 'ts-fsrs';
+import { dateChrono, defineScheduler, Rating } from 'ts-fsrs';
+import { schedulerDesiredRetentionMiddleware, schedulerMaximumIntervalMiddleware } from 'ts-fsrs/middlewares';
+import { FSRS7_DEFAULT_WEIGHTS, FSRS7Model } from 'ts-fsrs/models/fsrs-7';
 import type { Topic, UserConfig, Review } from '../types';
+
+export const FSRS_MODEL = 'fsrs-7';
 
 export function localDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -14,13 +18,22 @@ export function recallRating(review: Review) {
   return Rating.Good;
 }
 
+// FSRS-7 (dual-trace model). The product schedules daily study blocks, so no learning steps or fuzz.
+const schedulerDefinition = defineScheduler({ model: FSRS7Model, chrono: dateChrono })
+  .use(schedulerDesiredRetentionMiddleware)
+  .use(schedulerMaximumIntervalMiddleware);
+
+export function fsrsLimits(config: UserConfig) {
+  return {
+    desiredRetention: Math.min(0.97, Math.max(0.8, config.fsrsRetention ?? 0.9)),
+    maximumInterval: Math.min(36500, Math.max(1, Math.round(config.fsrsMaximumInterval ?? 730))),
+  };
+}
+
 export function scheduleTopic(topic: Topic, config: UserConfig, now = new Date()) {
-  const scheduler = fsrs({
-    request_retention: Math.min(0.97, Math.max(0.8, config.fsrsRetention ?? 0.9)),
-    maximum_interval: Math.min(36500, Math.max(1, config.fsrsMaximumInterval ?? 730)),
-    enable_fuzz: false,
-    // The product schedules daily study blocks, not minute-level flashcard sessions.
-    enable_short_term: false,
+  const limits = fsrsLimits(config);
+  const scheduler = schedulerDefinition.create({
+    config: { weights: FSRS7_DEFAULT_WEIGHTS, fractionalDays: false, ...limits },
   });
   // Replay real completion times to migrate legacy histories and support history edits.
   const history = topic.reviews.filter(r => r.done).map(r => ({
@@ -28,22 +41,23 @@ export function scheduleTopic(topic: Topic, config: UserConfig, now = new Date()
     time: new Date(r.completedAt || `${r.date}T12:00:00`),
   })).filter(r => Number.isFinite(r.time.getTime()) && r.time <= now)
     .sort((a, b) => a.time.getTime() - b.time.getTime());
-  let card: Card = createEmptyCard(history[0]?.time ?? now);
+  let card = scheduler.newCard({ now: history[0]?.time ?? now });
+  let lapses = 0;
   for (const entry of history) {
-    card = scheduler.next(card, entry.time, recallRating(entry.review)).card;
-    // FSRS can order Easy after Good by extending beyond a small configured cap.
-    // Enforce the product's explicit maximum as a hard bound.
-    const max = Math.min(36500, Math.max(1, config.fsrsMaximumInterval ?? 730));
-    if (card.scheduled_days > max) {
-      card.scheduled_days = max;
-      card.due = new Date(entry.time);
-      card.due.setDate(card.due.getDate() + max);
-    }
+    const grade = recallRating(entry.review);
+    if (grade === Rating.Again) lapses++;
+    card = scheduler.review({ card, grade, now: entry.time }).card;
   }
+  const due = new Date(card.dueAt);
+  // Never schedule a pending review in the past or the same day: the next block starts tomorrow.
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const due = card.due > now ? card.due : tomorrow;
-  return { date: localDate(due), card: JSON.parse(JSON.stringify(card)) };
+  const next = due > now && localDate(due) !== localDate(now) ? due : tomorrow;
+  const intervalDays = card.lastReviewAt ? Math.max(0, Math.round((next.getTime() - new Date(card.lastReviewAt).getTime()) / 86_400_000)) : 0;
+  return {
+    date: localDate(next),
+    card: { ...JSON.parse(JSON.stringify(card)), model: FSRS_MODEL, reps: history.length, lapses, intervalDays } as Record<string, unknown>,
+  };
 }
 
 export function withNextFSRSReview(topic: Topic, config: UserConfig, targetQ: number, now = new Date()): Topic {

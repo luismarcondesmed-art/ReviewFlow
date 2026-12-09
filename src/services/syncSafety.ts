@@ -10,7 +10,7 @@ export function validateRemoteData(value: unknown): Partial<StudyData> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Os dados da nuvem têm um formato inválido.');
   const remote = value as Partial<StudyData>;
   validateBackup({ ...remote, topics: remote.topics || [] });
-  return Object.fromEntries(['topics','simulados','config','scheduleProgress','dailyNotes'].filter(key => remote[key] !== undefined).map(key => [key,remote[key]]));
+  return Object.fromEntries((['topics','simulados','config','scheduleProgress','dailyNotes'] as const).filter(key => remote[key] !== undefined).map(key => [key,remote[key]]));
 }
 export function syncErrorMessage(error: unknown) {
   const code = (error as {code?: string})?.code || '';

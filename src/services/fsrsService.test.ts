@@ -25,7 +25,8 @@ describe('FSRS long-term scheduling', () => {
     const lower = scheduleTopic(topic(history), { ...config, fsrsRetention: 0.8 }, now);
     const higher = scheduleTopic(topic(history), { ...config, fsrsRetention: 0.97 }, now);
     expect(higher.date <= lower.date).toBe(true);
-    expect(Number(scheduleTopic(topic(history), { ...config, fsrsMaximumInterval: 7 }, now).card.scheduled_days)).toBeLessThanOrEqual(7);
+    expect(Number(scheduleTopic(topic(history), { ...config, fsrsMaximumInterval: 7 }, now).card.intervalDays)).toBeLessThanOrEqual(7);
+    expect(scheduleTopic(topic(history), { ...config, fsrsMaximumInterval: 7 }, now).date <= "2026-02-09").toBe(true);
   });
   it('keeps scheduling over a two-year study cycle', () => {
     let date = new Date('2026-01-01T13:00:00');
@@ -46,5 +47,18 @@ describe('FSRS long-term scheduling', () => {
   it('uses local calendar dates at midnight boundaries', () => {
     const d = new Date(2026, 9, 21, 23, 59);
     expect(localDate(d)).toBe('2026-10-21');
+  });
+});
+
+describe('FSRS-7 model', () => {
+  it('stores the model version and dual-trace memory state', () => {
+    const result = scheduleTopic(topic([review('2026-01-01')]), config, new Date('2026-01-01T13:00:00'));
+    expect(result.card.model).toBe('fsrs-7');
+    expect(Number(result.card.stability)).toBeGreaterThan(0);
+    expect(Number(result.card.stabilityFast)).toBeGreaterThan(0);
+  });
+  it('never schedules the next review on the same day', () => {
+    const now = new Date('2026-01-01T13:00:00');
+    expect(scheduleTopic(topic([review('2026-01-01', 0)]), config, now).date).toBe('2026-01-02');
   });
 });

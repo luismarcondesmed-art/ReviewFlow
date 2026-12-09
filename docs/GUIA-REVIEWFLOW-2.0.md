@@ -26,7 +26,7 @@ Informe o nome, a área, a data de início e a prioridade. A prioridade define a
 
 ## 4. Revise sem decorar datas
 
-Em Meu dia, clique em Revisar. Registre o total de questões, quantas acertou e a dificuldade. O FSRS-6 usa seu histórico para sugerir a próxima revisão.
+Em Meu dia, clique em Revisar. Registre o total de questões, quantas acertou e a dificuldade. O FSRS-7 usa seu histórico para sugerir a próxima revisão.
 
 - Exemplo: 20 questões, 16 acertos. Informe o que realmente aconteceu.
 - Em Ajustes → Algoritmo, personalize a retenção desejada e o intervalo máximo, até 730 dias.

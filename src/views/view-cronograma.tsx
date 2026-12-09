@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy } from 'react';
 import { 
     Check, ChevronDown, ChevronUp, Filter, Map as MapIcon, 
     Info, X, Zap, Search, Plus, Link as LinkIcon, BrainCircuit, Sparkles, Target, 
@@ -7,14 +7,13 @@ import {
 } from 'lucide-react';
 import { UserConfig, ScheduleProgress, AreaType, Topic, ImportanceType } from '../types';
 import { getAreaTheme } from '../utils';
-import { MEDCOF_SCHEDULE } from '../services/medcofSchedule';
-import { ESTRATEGIA_SCHEDULE } from '../services/estrategiaSchedule';
-import { MEDREVIEW_SCHEDULE } from '../services/medreviewSchedule';
-import { FAFIPA_SCHEDULE } from '../services/fafipaSchedule';
+import { presetCode, useSchedulePreset } from '../services/schedulePresets';
+import { MountWhenOpened } from '../components/MountWhenOpened';
 import { calculateEnamedStats, getAILessonSummary } from '../utils/enamedUtils';
-import { FafipaQuestionModal } from '../modals/FafipaQuestionModal';
-import { FafipaTopicAnalysisModal } from '../modals/FafipaTopicAnalysisModal';
-import { FafipaTemasModal } from '../modals/FafipaTemasModal';
+// FAFIPA dialogs carry the question bank and theme matrix; load them on first use.
+const FafipaQuestionModal = lazy(() => import('../modals/FafipaQuestionModal').then(m => ({ default: m.FafipaQuestionModal })));
+const FafipaTopicAnalysisModal = lazy(() => import('../modals/FafipaTopicAnalysisModal').then(m => ({ default: m.FafipaTopicAnalysisModal })));
+const FafipaTemasModal = lazy(() => import('../modals/FafipaTemasModal').then(m => ({ default: m.FafipaTemasModal })));
 import { toast } from 'sonner';
 
 // --- Helpers ---
@@ -527,11 +526,8 @@ export const CronogramaView = ({
 
     const finalSearch = searchTerm || searchLocal;
 
-    const currentScheduleData = useMemo(() => {
-        if (activeScheduleCode === 'FAFIPA') return FAFIPA_SCHEDULE;
-        if (activeScheduleCode === 'MEDREVIEW') return MEDREVIEW_SCHEDULE;
-        return activeScheduleCode === 'MEDCOF' ? MEDCOF_SCHEDULE : ESTRATEGIA_SCHEDULE;
-    }, [activeScheduleCode]);
+    const schedulePreset = useSchedulePreset(presetCode(activeScheduleCode));
+    const currentScheduleData = useMemo(() => schedulePreset.items ?? [], [schedulePreset.items]);
 
     // Rótulos e agrupamento das semanas da FAFIPA
     const FAFIPA_WEEK_LABELS: Record<number, string> = useMemo(() => ({
@@ -960,7 +956,11 @@ export const CronogramaView = ({
 
             {/* 3. LISTA DOS BLOCOS / GRANDES ÁREAS (Fluxo contínuo sem scroll interno travado) */}
             <div className="space-y-4 sm:space-y-6">
-                {groupedData.length === 0 ? (
+                {!schedulePreset.items ? (
+                    <div role="status" className="py-16 px-4 text-center text-sm font-bold text-slate-500 dark:text-slate-400">
+                        {schedulePreset.error ? 'Não foi possível carregar este cronograma. Verifique a conexão e recarregue.' : 'Carregando cronograma…'}
+                    </div>
+                ) : groupedData.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/80 dark:border-white/5 shadow-xs">
                         <MapIcon size={44} className="mb-3 text-slate-300 dark:text-zinc-600"/>
                         <p className="text-sm font-bold text-slate-600 dark:text-slate-300">Nenhum conteúdo corresponde ao filtro</p>
@@ -1049,7 +1049,7 @@ export const CronogramaView = ({
             </div>
 
             {/* Modal Interativo de Questões com IA */}
-            <FafipaQuestionModal 
+            <MountWhenOpened portal open={!!activeQuestionTopic}><FafipaQuestionModal 
                 isOpen={!!activeQuestionTopic}
                 onClose={() => setActiveQuestionTopic(null)}
                 initialTopic={activeQuestionTopic?.topic || 'FAFIPA'}
@@ -1057,11 +1057,11 @@ export const CronogramaView = ({
                 onCreateTopic={(title, area, lessons, priority) => {
                     onCreateAggregatedTopic(title, area, lessons, priority);
                 }}
-            />
+            /></MountWhenOpened>
 
             {/* Modal de Raio-X da Banca com IA */}
             {activeAnalysisTopic && (
-                <FafipaTopicAnalysisModal
+                <MountWhenOpened portal open={true}><FafipaTopicAnalysisModal
                     isOpen={!!activeAnalysisTopic}
                     onClose={() => setActiveAnalysisTopic(null)}
                     topicName={activeAnalysisTopic.topicName}
@@ -1074,11 +1074,11 @@ export const CronogramaView = ({
                     onCreateTopic={(title, area, lessons, priority, baseQ) => {
                         onCreateAggregatedTopic(title, area, lessons, priority, baseQ);
                     }}
-                />
+                /></MountWhenOpened>
             )}
 
             {/* Modal da Matriz dos 56 Temas Oficiais FAFIPA */}
-            <FafipaTemasModal 
+            <MountWhenOpened portal open={isTemasModalOpen}><FafipaTemasModal 
                 isOpen={isTemasModalOpen}
                 onClose={() => setIsTemasModalOpen(false)}
                 scheduleProgress={scheduleProgress}
@@ -1091,7 +1091,7 @@ export const CronogramaView = ({
                 onCreateTopic={(title, area, lessons, priority, baseQ, blockId, tags) => {
                     onCreateAggregatedTopic(title, area, lessons, priority, baseQ, blockId, tags);
                 }}
-            />
+            /></MountWhenOpened>
 
         </div>
     );

@@ -10,6 +10,7 @@ import { localStore,STUDY_KEYS,SYNC_BASE_KEY } from '../services/localStore';
 
 const defaults: UserConfig = { examDate: '', targetAccuracy: 80, useFSRS: true, fsrsRetention: .9, fsrsMaximumInterval: 730 };
 const storage = STUDY_KEYS;
+const storageEntries = Object.entries(storage) as [keyof StudyData, string][];
 const studyKeys: string[] = Object.values(storage);
 const emptyData = (): StudyData => ({ topics: [], simulados: [], config: { ...defaults }, scheduleProgress: {}, dailyNotes: {} });
 // Small settings (sync code, sync meta, lease) stay in localStorage; study data lives in localStore (IndexedDB).
@@ -17,7 +18,7 @@ const readText = (key: string) => { try { return localStorage.getItem(key); } ca
 const readData = (key: string) => { try { return localStore.get(key); } catch { return null; } };
 function readLocal(): StudyData {
   const result = emptyData();
-  for (const [field, key] of Object.entries(storage)) {
+  for (const [field, key] of storageEntries) {
     const raw = readData(key);
     if (!raw) continue;
     try {
@@ -92,7 +93,7 @@ export const useSync = () => {
       localStorage.setItem('reviewflow_sync_key', key);
       if (keyRef.current && key) {
         const next = emptyData();
-        for (const [field, storageKey] of Object.entries(storage)) localStore.set(storageKey, JSON.stringify(next[field]));
+        for (const [field, storageKey] of storageEntries) localStore.set(storageKey, JSON.stringify(next[field]));
         persisted.current = next; apply(next);
       }
       lastSynced.current = { config: { ...defaults } };
@@ -166,7 +167,7 @@ export const useSync = () => {
       const diskChanged = studyKeys.some(key => readData(key) !== persistedStorage.current.get(key));
       const combined = diskChanged ? mergeStudyData(stateRef.current, readLocal(), persisted.current) : stateRef.current;
       if (stableJSON(combined) !== stableJSON(stateRef.current)) apply(combined);
-      for (const [field, key] of Object.entries(storage)) {
+      for (const [field, key] of storageEntries) {
         const encoded = JSON.stringify(combined[field]);
         if (readData(key) !== encoded) localStore.set(key, encoded);
         persistedStorage.current.set(key, encoded);

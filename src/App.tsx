@@ -1,26 +1,59 @@
 import { AppShell,type StudyTool,type WorkspaceView } from './components/AppShell';
-import { validateBackup } from './services/backup';
-import { withNextFSRSReview } from './services/fsrsService';
+import { applyBackup, buildBackup, validateBackup } from './services/backup';
 import { updateDifficultyFlags,updateTopicSchedule } from './services/topicEditing';
-import { applyAccent } from './utils/accent';
 import { WorkspaceActions, type WorkspaceAction, planTopic, viewFromHash } from './services/workspace';
 import { safeNotionURL } from './utils/notion';
 import { localStore } from './services/localStore';
-import { applyBackground,backgroundIsDark,validBackground } from './utils/background';
+import {
+completeReview,
+createTopic,
+editReviewHistory,
+fsrsSettingsChanged,
+quickCompleteReview,
+rescheduleForFSRS,
+saveSimulado,
+softDelete,
+upsertAggregatedTopic,
+validHistoryEdit,
+validReviewResult,
+type HistoryEdit,
+type ReviewResult
+} from './services/studyActions';
 
 import {
 Activity,
-AlertCircle,
 ArrowLeft,
 Plus,Search,
 X
 } from 'lucide-react';
-import React,{ Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState } from 'react';
+import React,{ Suspense,useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { Toaster,toast } from 'sonner';
 import { UserStatsDropdown } from './components';
 import { useSync,useVibration } from './hooks';
-import { EditReviewHistoryModal,EditTopicModal,OptimizationInfoModal,OptimizationResultModal,ReviewModal,SettingsModal,SimuladoModal,SupportModal,SyncAdModal,TutorialModal } from './modals';
-import { NotificationService } from './services/notificationService';
+import { useAutoOptimize, useDailyBonus, useLevelUpCelebration, usePwaInstall, useStudyReminders, useTheme } from './hooks/useAppEnvironment';
+import { MountWhenOpened } from './components/MountWhenOpened';
+import { ErrorBoundary, LoadingSpinner } from './app/ErrorBoundary';
+import {
+AssistantView,
+CalendarView,
+CronogramaView,
+DatabaseView,
+EditReviewHistoryModal,
+EditTopicModal,
+HubView,
+LandingView,
+NotesView,
+OptimizationInfoModal,
+OptimizationResultModal,
+ReviewModal,
+SettingsModal,
+SimuladoModal,
+SimuladosView,
+StatsView,
+SupportModal,
+SyncAdModal,
+TutorialModal
+} from './app/screens';
 import {
 AreaType,
 ImportanceType,
@@ -29,143 +62,64 @@ Topic
 } from './types';
 import {
 OptimizationChange,
-calculateNextLoad,
 calculateStreak,
-generateId,generateSmartSchedule,
-getLevelInfo,
 getTodayStr,
 optimizeSchedule,
 triggerConfetti
 } from './utils';
 
-// --- Lazy Loaded Views for Performance ---
-const HubView = lazy(() => import('./views/view-hub').then(module => ({ default: module.HubView })));
-const CalendarView = lazy(() => import('./views/view-calendar').then(module => ({ default: module.CalendarView })));
-const DatabaseView = lazy(() => import('./views/view-database').then(module => ({ default: module.DatabaseView })));
-const SimuladosView = lazy(() => import('./views/view-simulados').then(module => ({ default: module.SimuladosView })));
-const CronogramaView = lazy(() => import('./views/view-cronograma').then(module => ({ default: module.CronogramaView })));
-const StatsView = lazy(() => import('./views/view-stats').then(module => ({ default: module.StatsView })));
-const LandingView = lazy(() => import('./views/view-landing').then(module => ({ default: module.LandingView })));
+// Warm the dialogs used in daily study once the app is idle.
+const preloadDailyModals = () => { void import('./modals/ReviewModal'); void import('./modals/EditTopicModal'); };
 
-const NotesView = lazy(() => import('./views/view-notes').then(module => ({ default: module.NotesView })));
-const AssistantView = lazy(() => import('./views/view-assistant').then(module => ({ default: module.AssistantView })));
-
-// --- Loading Skeleton ---
-const LoadingSpinner = () => (
-    <div className="flex flex-col h-full w-full items-center justify-center p-10 gap-4 animate-fade-in">
-        <div className="relative">
-            <div className="w-12 h-12 rounded-full border-4 border-slate-100 dark:border-white/10"></div>
-            <div className="absolute top-0 left-0 w-12 h-12 rounded-full border-4 border-slate-500 border-t-transparent animate-spin"></div>
-        </div>
-        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest animate-pulse">Carregando</span>
-    </div>
-);
-
-// --- Error Boundary ---
-class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean, error: Error | null}> {
-    constructor(props: {children: React.ReactNode}) {
-        super(props);
-        this.state = { hasError: false, error: null };
-    }
-    static getDerivedStateFromError(error: Error) {
-        return { hasError: true, error };
-    }
-    componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-        console.error("Uncaught error:", error, errorInfo);
-    }
-    render() {
-        if (this.state.hasError) {
-            return (
-                <div className="min-h-screen bg-slate-50 dark:bg-[#141415] flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-zinc-900 p-8 rounded-3xl shadow-xl max-w-md w-full text-center border border-red-100 dark:border-red-900/30">
-                        <AlertCircle size={48} className="text-red-500 mx-auto mb-4" />
-                        <h1 className="text-2xl font-black text-slate-800 dark:text-slate-200 mb-2">Ops, algo deu errado!</h1>
-                        <p className="text-slate-500 dark:text-slate-400 mb-6 text-sm">
-                            Ocorreu um erro inesperado. Seus dados locais foram mantidos. Tente recarregar ou exporte uma cópia para recuperação.
-                        </p>
-                        <div className="flex flex-col gap-3">
-                            <button 
-                                onClick={() => window.location.reload()} 
-                                className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition-colors"
-                            >
-                                Recarregar Página
-                            </button>
-                            <button 
-                                onClick={async () => {
-                                    try {
-                                        const raw = await localStore.exportAll();
-                                        const url = URL.createObjectURL(new Blob([JSON.stringify({ recoveryVersion: 1, raw }, null, 2)], { type: 'application/json' }));
-                                        const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'reviewflow-recuperacao.json'; anchor.click(); URL.revokeObjectURL(url);
-                                    } catch { window.alert('Não foi possível exportar. Mantenha esta aba aberta para recuperar os dados.'); }
-                                }} 
-                                className="w-full bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 font-bold py-3 rounded-xl hover:bg-red-100 dark:hover:bg-red-500/20 transition-colors"
-                            >
-                                Exportar cópia para recuperação
-                            </button>
-                        </div>
-                        {this.state.error && (
-                            <div className="mt-6 p-3 bg-slate-100 dark:bg-black/50 rounded-lg text-left overflow-auto max-h-32">
-                                <p className="text-xs font-mono text-slate-600 dark:text-slate-400 break-all">
-                                    {this.state.error.toString()}
-                                </p>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            );
-        }
-        return this.props.children;
-    }
-}
+const downloadJSON = (data: unknown, filename: string) => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename;
+    document.body.appendChild(anchor); anchor.click(); document.body.removeChild(anchor); URL.revokeObjectURL(url);
+};
 
 function AppContent() {
     const { topics, setTopics, simulados, setSimulados, config, setConfig, scheduleProgress, setScheduleProgress, dailyNotes, setDailyNotes, loaded, status, syncKey, setSyncKey, syncNow, syncError, userRole, lastSyncAt, syncIntervalMs } = useSync();
     const vibration = useVibration();
-    
-    // UI State
+
+    // Navigation
     const [hasStarted, setHasStarted] = useState(() => localStorage.getItem('reviewflow_has_started') === 'true');
     const [landingView, setLandingView] = useState<'main' | 'privacy' | 'terms'>('main');
     const [view, updateView] = useState<WorkspaceView>(() => viewFromHash(location.hash));
     const [assistantTopicId, setAssistantTopicId] = useState<string>();
+    const [homeTool, setHomeTool] = useState<{ id: StudyTool; nonce: number } | null>(null);
     const setView = (next: WorkspaceView) => { updateView(next); if (location.hash !== '#' + next) location.hash = next; };
     useEffect(() => {
         const changed = () => updateView(viewFromHash(location.hash));
         window.addEventListener('hashchange', changed);
         return () => window.removeEventListener('hashchange', changed);
     }, []);
-    useEffect(() => { document.documentElement.dataset.surface = config.surfaceStyle || 'mica'; }, [config.surfaceStyle]);
-    const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>(() => (localStorage.getItem('theme') as any) || 'system');
-    const [homeTool, setHomeTool] = useState<{ id: StudyTool; nonce: number } | null>(null);
-    
-    // Initialize Notification Service
     useEffect(() => {
-        if (config) {
-            NotificationService.getInstance().startService(config);
-        }
-        return () => {
-            NotificationService.getInstance().stopService();
-        };
-    }, [config]);
+        const idle = window.requestIdleCallback?.(preloadDailyModals) ?? window.setTimeout(preloadDailyModals, 2000);
+        return () => { window.cancelIdleCallback?.(idle); window.clearTimeout(idle); };
+    }, []);
 
-    // PWA Install State
-    const [installPrompt, setInstallPrompt] = useState<any>(null);
-    
-    // Global Search State
+    // Environment: theme, install prompt, badge/reminders, gamification
+    const [themeMode, setThemeMode] = useTheme(config);
+    const { installPrompt, install: handleInstallApp } = usePwaInstall();
+    useStudyReminders(topics, config);
+    useDailyBonus(loaded, setConfig);
+    useAutoOptimize(loaded && hasStarted, topics, config, setTopics, setConfig);
+
+    // Global search
     const [searchTerm, setSearchTerm] = useState('');
     const [isSearchActive, setIsSearchActive] = useState(false);
     const searchInputRef = useRef<HTMLInputElement>(null);
-    
-    // Filter & Sort State for HubView
+    useEffect(() => { if (isSearchActive) searchInputRef.current?.focus(); }, [isSearchActive]);
+
+    // Hub filters
     const [sortOrder, setSortOrder] = useState<string>('area');
     const [filterArea, setFilterArea] = useState<string>('all');
-    
 
-    // Modals
+    // Dialogs
     const [addModalOpen, setAddModalOpen] = useState(false);
     const [editTopic, setEditTopic] = useState<Topic | null>(null);
     const [reviewData, setReviewData] = useState<{tId: string, rIdx: number} | null>(null);
     const [historyEditData, setHistoryEditData] = useState<{tId: string, rIdx: number} | null>(null);
-    
     const [simuladoModalOpen, setSimuladoModalOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [editingSimulado, setEditingSimulado] = useState<Simulado | null>(null);
@@ -175,7 +129,6 @@ function AppContent() {
     const closeTutorial = () => { setTutorialOpen(false); try { localStorage.setItem('reviewflow_tutorial_seen_v2', 'true'); } catch { /* Guide remains available. */ } };
     const [syncAdOpen, setSyncAdOpen] = useState(false);
     const [supportModalOpen, setSupportModalOpen] = useState(false);
-    
     const [optimizationResult, setOptimizationResult] = useState<{topics: Topic[], changes: OptimizationChange[]} | null>(null);
 
     const handleSyncClick = () => {
@@ -211,113 +164,25 @@ function AppContent() {
         }
     };
 
-    useEffect(() => {
-        const root = window.document.documentElement;
-        const isDark = validBackground(config.backgroundColor) ? backgroundIsDark(config.backgroundColor) : themeMode === 'dark' || (themeMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        applyBackground(config.backgroundColor);
-        if (isDark) root.classList.add('dark'); else root.classList.remove('dark');
-        localStorage.setItem('theme', themeMode);
-    }, [themeMode, config.backgroundColor]);
-
-    useEffect(() => { applyAccent(); }, []);
-
-    // Focus search when activated
-    useEffect(() => {
-        if (isSearchActive && searchInputRef.current) {
-            searchInputRef.current.focus();
-        }
-    }, [isSearchActive]);
-
-    // PWA Install Prompt Listener
-    useEffect(() => {
-        const handler = (e: any) => {
-            e.preventDefault();
-            setInstallPrompt(e);
-        };
-        window.addEventListener('beforeinstallprompt', handler);
-        return () => window.removeEventListener('beforeinstallprompt', handler);
-    }, []);
-
-    // Daily Login Bonus
-    useEffect(() => {
-        if (!loaded) return;
-        const todayStr = getTodayStr();
-        const lastLogin = localStorage.getItem('reviewflow_last_login');
-        if (lastLogin !== todayStr) {
-            localStorage.setItem('reviewflow_last_login', todayStr);
-            setConfig(prev => ({ ...prev, bonusXP: (prev.bonusXP || 0) + 50 }));
-            setTimeout(() => {
-                triggerConfetti();
-                toast.success('+50 XP!', { description: 'Bônus de login diário!' });
-            }, 1000);
-        }
-    }, [loaded]);
-
-    // PWA Badges
-    useEffect(() => {
-        const today = getTodayStr();
-        const pending = topics.reduce((acc, t) => {
-            if (t.deleted) return acc;
-            return acc + t.reviews.filter(r => r.date <= today && !r.done).length;
-        }, 0);
-        if ('setAppBadge' in navigator) {
-            (navigator as any).setAppBadge(pending).catch(() => {});
-        }
-    }, [topics]);
-
-    // Auto Optimize
-    useEffect(() => {
-        if (loaded && hasStarted && config.isPremium && config.autoOptimize) {
-            const today = getTodayStr();
-            if (config.lastAutoOptimization !== today) {
-                const result = optimizeSchedule(topics, config);
-                if (result.changes.length > 0) {
-                    setTopics(result.topics);
-                    toast.success("Agenda otimizada automaticamente!", { description: `${result.changes.length} revisões ajustadas.` });
-                }
-                setConfig(prev => ({ ...prev, lastAutoOptimization: today }));
-            }
-        }
-    }, [loaded, hasStarted, config?.isPremium, config?.autoOptimize, config?.lastAutoOptimization]);
-
-    const handleInstallApp = async () => {
-        if (!installPrompt) return;
-        installPrompt.prompt();
-        const { outcome } = await installPrompt.userChoice;
-        if (outcome === 'accepted') {
-            setInstallPrompt(null);
-        }
-    };
-
     const activeTopics = useMemo(() => topics.filter(t => !t.deleted), [topics]);
     const activeSimulados = useMemo(() => simulados.filter(s => !s.deleted), [simulados]);
 
     const filteredTopics = useMemo(() => {
         let result = activeTopics;
-        
-        if (filterArea !== 'all') {
-            result = result.filter(t => t.area === filterArea);
-        }
-
+        if (filterArea !== 'all') result = result.filter(t => t.area === filterArea);
         if (searchTerm) {
             const lower = searchTerm.toLowerCase();
             result = result.filter(t => t.title.toLowerCase().includes(lower));
         }
-
-        result.sort((a, b) => {
-             if (sortOrder === 'date') return (b.updatedAt || 0) - (a.updatedAt || 0);
-             if (sortOrder === 'priority') {
-                 const pMap: any = { high: 3, medium: 2, low: 1 };
-                 return (pMap[b.importance] || 1) - (pMap[a.importance] || 1);
-             }
-             if (sortOrder === 'questions') {
-                 const getQ = (t: Topic) => t.reviews.filter(r => r.done).reduce((acc, r) => acc + r.total, 0);
-                 return getQ(b) - getQ(a);
-             }
-             return 0;
+        const priority: Record<string, number> = { high: 3, medium: 2, low: 1 };
+        const answered = (t: Topic) => t.reviews.filter(r => r.done).reduce((acc, r) => acc + r.total, 0);
+        // Sort a copy: activeTopics is memoised and shared with other views.
+        return [...result].sort((a, b) => {
+            if (sortOrder === 'date') return (b.updatedAt || 0) - (a.updatedAt || 0);
+            if (sortOrder === 'priority') return (priority[b.importance] || 1) - (priority[a.importance] || 1);
+            if (sortOrder === 'questions') return answered(b) - answered(a);
+            return 0;
         });
-        
-        return result;
     }, [activeTopics, filterArea, searchTerm, sortOrder]);
 
     const stats = useMemo(() => {
@@ -327,51 +192,17 @@ function AppContent() {
         const totalXP = totalAnswered * 10 + streak * 50 + (config.bonusXP || 0);
         return { totalAnswered, totalXP };
     }, [activeTopics, activeSimulados, config.bonusXP]);
-
-    // Level up celebration
-    const prevLevelRef = useRef(1);
-    const hasLoadedRef = useRef(false);
-
-    useEffect(() => {
-        // Reset level tracking when account changes
-        hasLoadedRef.current = false;
-    }, [syncKey]);
-
-    useEffect(() => {
-        if (!loaded) return;
-
-        const currentLevel = getLevelInfo(stats.totalXP).level;
-        
-        if (!hasLoadedRef.current) {
-            prevLevelRef.current = currentLevel;
-            hasLoadedRef.current = true;
-            return;
-        }
-
-        if (currentLevel > prevLevelRef.current) {
-            triggerConfetti();
-            toast.success(`Nível ${currentLevel} Alcançado!`, {
-                description: 'Parabéns pela sua dedicação! Continue assim.',
-                icon: '🎉',
-            });
-            prevLevelRef.current = currentLevel;
-        } else if (currentLevel < prevLevelRef.current) {
-            // Se o nível caiu (ex: trocou de conta ou limpou dados), atualiza a referência
-            prevLevelRef.current = currentLevel;
-        }
-    }, [stats.totalXP, loaded, syncKey]);
+    useLevelUpCelebration(stats.totalXP, loaded, syncKey);
 
     // --- Actions ---
     const handleDeleteTopic = (id: string) => {
-        const deletionTimestamp = Date.now() + 1000;
-        setTopics(prev => prev.map(t => t.id === id ? { ...t, deleted: true, deletedAt: null, updatedAt: deletionTimestamp } : t));
+        setTopics(prev => softDelete(prev, id));
         setEditTopic(null);
         vibration.success();
     };
 
     const handleDeleteSimulado = (id: string) => {
-        const deletionTimestamp = Date.now() + 1000;
-        setSimulados(prev => prev.map(s => s.id === id ? { ...s, deleted: true, deletedAt: null, updatedAt: deletionTimestamp } : s));
+        setSimulados(prev => softDelete(prev, id));
         setTopics(previous => updateDifficultyFlags(previous, simulados.filter(s => s.id !== id)));
         setSimuladoModalOpen(false);
         setEditingSimulado(null);
@@ -379,138 +210,40 @@ function AppContent() {
     };
 
     const handleAddTopic = (t: Topic) => {
-        const newTopicId = generateId();
-        const customSettings = t.customSettings || (config.customReviewIntervals?.length ? { intervals: config.customReviewIntervals, baseQuestions: t.reviews?.[0]?.targetQ || 25 } : undefined);
-        const schedule = generateSmartSchedule(t.studyDate, config.examDate, t.importance, topics, newTopicId, customSettings);
-        const reviews = config.useFSRS ? schedule.slice(0, 1) : schedule;
-        const newTopic: Topic = { ...t, id: newTopicId, reviews: reviews, deleted: false, updatedAt: Date.now() };
+        const newTopic = createTopic(t, topics, config);
         setTopics(prev => [newTopic, ...prev]);
         setAddModalOpen(false);
         vibration.success();
     };
 
     const handleCreateAggregatedTopic = useCallback((title: string, area: AreaType, lessons: string[], priority: ImportanceType, baseQuestions?: number, blockId?: string, tags?: string[]) => {
-        const existing = topics.find(t => t.title === title && !t.deleted);
-        
-        if (existing) {
-            const hasDifficultLesson = lessons.some(l => activeSimulados.some(s => s.difficultyLessons?.includes(l)));
-            const updatedReviews = existing.reviews.map(r => {
-                if (r.done) return r;
-                // If it wasn't difficult before but is now, we should increase it
-                // To be safe, we just recalculate
-                let nextTargetQ = calculateNextLoad(existing.importance, null, r.type, null, existing.reviews[0]?.targetQ);
-                if (hasDifficultLesson) nextTargetQ = Math.ceil(nextTargetQ * 1.1);
-                return { ...r, targetQ: nextTargetQ };
-            });
-
-            const updated: Topic = {
-                ...existing,
-                linkedLessons: lessons,
-                hasDifficultLesson,
-                source: blockId || existing.source,
-                tags: tags || existing.tags,
-                reviews: updatedReviews,
-                updatedAt: Date.now()
-            };
-            setTopics(prev => prev.map(t => t.id === existing.id ? updated : t));
-            vibration.success();
-            toast.success("Matéria atualizada com as novas aulas do bloco!");
-        } else {
-            const newTopicId = generateId();
-            // Pass baseQuestions as overrideBaseQuestions to maintain AI schedule
-            let reviews = generateSmartSchedule(getTodayStr(), config.examDate, priority, topics, newTopicId, undefined, baseQuestions);
-            if (config.useFSRS) reviews = reviews.slice(0, 1);
-            
-            const hasDifficultLesson = lessons.some(l => activeSimulados.some(s => s.difficultyLessons?.includes(l)));
-            if (hasDifficultLesson) {
-                reviews = reviews.map(r => ({ ...r, targetQ: Math.ceil(r.targetQ * 1.1) }));
-            }
-
-            const newTopic: Topic = {
-                id: newTopicId,
-                title,
-                area,
-                subarea: tags && tags.length > 0 ? tags[0] : 'Cronograma',
-                importance: priority,
-                studyDate: getTodayStr(),
-                reviews,
-                linkedLessons: lessons,
-                hasDifficultLesson,
-                source: blockId,
-                tags: tags,
-                deleted: false,
-                updatedAt: Date.now()
-            };
-            setTopics(prev => [newTopic, ...prev]);
-            triggerConfetti();
-            vibration.success();
-        }
-    }, [topics, config.examDate, config.useFSRS, activeSimulados]);
+        const result = upsertAggregatedTopic(topics, activeSimulados, config, { title, area, lessons, priority, baseQuestions, blockId, tags });
+        setTopics(result.topics);
+        vibration.success();
+        if (result.created) triggerConfetti();
+        else toast.success("Matéria atualizada com as novas aulas do bloco!");
+    }, [topics, config, activeSimulados]);
 
     const handleUpdateTopic = (updated: Topic) => {
         setTopics(previous => previous.map(topic => topic.id === updated.id ? updateTopicSchedule(topic, updated, config, previous) : topic));
         vibration.success();
     };
 
-    const handleReviewSubmit = (data: { correct: number; total: number; difficulty: string; timeSpent?: number }) => {
+    const handleReviewSubmit = (data: ReviewResult) => {
         if (!reviewData) return;
-        const { correct, total, difficulty, timeSpent } = data;
-        if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(correct) || correct < 0 || correct > total) {
+        if (!validReviewResult(data)) {
             toast.error('Informe um total positivo e acertos entre zero e o total de questões.');
             return;
         }
-        setTopics(prev => prev.map(t => {
-            if (t.id !== reviewData.tId) return t;
-            if (!t.reviews[reviewData.rIdx] || t.reviews[reviewData.rIdx].done) return t;
-            const newReviews = [...t.reviews];
-            const acc = total > 0 ? Math.round((correct/total)*100) : 0;
-            
-            newReviews[reviewData.rIdx] = { 
-                ...newReviews[reviewData.rIdx], 
-                done: true, 
-                correct, 
-                total, 
-                difficulty: difficulty as any, 
-                completedAt: new Date().toISOString(),
-                timeSpent
-            };
-            
-            if (config.useFSRS) {
-                const targetQ = calculateNextLoad(t.importance, difficulty, 'extra', acc / 100, newReviews[0].targetQ);
-                return withNextFSRSReview({ ...t, reviews: newReviews, updatedAt: Date.now() }, config, targetQ);
-            } else if (reviewData.rIdx + 1 < newReviews.length) {
-                const baseQ = t.reviews[0].targetQ;
-                const hasDifficultLesson = t.linkedLessons?.some(l => activeSimulados.some(s => s.difficultyLessons?.includes(l)));
-                let nextTargetQ = calculateNextLoad(t.importance, difficulty, newReviews[reviewData.rIdx+1].type, acc/100, baseQ);
-                if (hasDifficultLesson) nextTargetQ = Math.ceil(nextTargetQ * 1.1);
-                newReviews[reviewData.rIdx+1].targetQ = nextTargetQ;
-            }
-            return { ...t, reviews: newReviews, updatedAt: Date.now() };
-        }));
+        setTopics(prev => prev.map(t => t.id === reviewData.tId ? completeReview(t, reviewData.rIdx, data, config, activeSimulados) : t));
         setReviewData(null);
         vibration.complete();
         triggerConfetti();
-        toast.success(`+${total * 10} XP!`, { description: 'Revisão concluída com sucesso!' });
+        toast.success(`+${data.total * 10} XP!`, { description: 'Revisão concluída com sucesso!' });
     };
 
     const handleQuickCompleteReview = (topicId: string, reviewIdx: number) => {
-        setTopics(prev => prev.map(t => {
-            if (t.id !== topicId) return t;
-            const newReviews = [...t.reviews];
-            const r = newReviews[reviewIdx];
-            if (!r || r.done) return t;
-            const targetQ = r.targetQ || 10;
-            newReviews[reviewIdx] = {
-                ...r,
-                done: true,
-                correct: targetQ,
-                total: targetQ,
-                difficulty: 'medium' as any,
-                completedAt: new Date().toISOString()
-            };
-            const updated = { ...t, reviews: newReviews, updatedAt: Date.now() };
-            return config.useFSRS ? withNextFSRSReview(updated, config, targetQ) : updated;
-        }));
+        setTopics(prev => prev.map(t => t.id === topicId ? quickCompleteReview(t, reviewIdx, config) : t));
         vibration.success();
         triggerConfetti();
         toast.success("Revisão concluída em 1 clique!", {
@@ -518,33 +251,18 @@ function AppContent() {
         });
     };
 
-    const handleHistoryEdit = (data: { date: string, correct: number, total: number }) => {
+    const handleHistoryEdit = (data: HistoryEdit) => {
         if (!historyEditData) return;
-        if (!Number.isInteger(data.total) || data.total < 1 || !Number.isInteger(data.correct) || data.correct < 0 || data.correct > data.total) { toast.error('Resultado de revisão inválido.'); return; }
-        setTopics(prev => prev.map(t => {
-            if (t.id !== historyEditData.tId) return t;
-            const newReviews = [...t.reviews];
-            if (newReviews[historyEditData.rIdx]) {
-                newReviews[historyEditData.rIdx] = { ...newReviews[historyEditData.rIdx], date: data.date, correct: data.correct, total: data.total, ...(newReviews[historyEditData.rIdx].done && newReviews[historyEditData.rIdx].date !== data.date ? { completedAt: new Date(data.date + "T12:00:00").toISOString() } : {}) };
-            }
-            const updated = { ...t, reviews: newReviews, updatedAt: Date.now() };
-            return config.useFSRS && newReviews[historyEditData.rIdx]?.done ? withNextFSRSReview(updated, config, newReviews[0]?.targetQ || 20) : updated;
-        }));
+        if (!validHistoryEdit(data)) { toast.error('Resultado de revisão inválido.'); return; }
+        setTopics(prev => prev.map(t => t.id === historyEditData.tId ? editReviewHistory(t, historyEditData.rIdx, data, config) : t));
         setHistoryEditData(null);
         vibration.success();
     };
 
     const handleSaveSimulado = (newS: Simulado) => {
-        const sWithId = { ...newS, id: newS.id || generateId(), updatedAt: Date.now() };
-        if (editingSimulado) {
-            setSimulados(prev => prev.map(s => s.id === editingSimulado.id ? sWithId : s));
-        } else {
-            setSimulados(prev => [...prev, sWithId]);
-        }
-
-        const updatedExams = [...simulados.filter(s => s.id !== sWithId.id), sWithId];
-        setTopics(previous => updateDifficultyFlags(previous, updatedExams));
-
+        const { exams } = saveSimulado(simulados, newS, editingSimulado?.id ?? null);
+        setSimulados(exams);
+        setTopics(previous => updateDifficultyFlags(previous, exams));
         setSimuladoModalOpen(false);
         setEditingSimulado(null);
         vibration.success();
@@ -552,13 +270,18 @@ function AppContent() {
         toast.success(`+${(newS.totalQuestions || 100) * 10} XP!`, { description: 'Simulado salvo com sucesso!' });
     };
 
+    const handleSaveConfig = (next: typeof config) => {
+        if (fsrsSettingsChanged(config, next)) setTopics(prev => rescheduleForFSRS(prev, next));
+        setConfig(next); vibration.success();
+    };
+
     const runOptimization = () => {
         const result = optimizeSchedule(topics, config);
-        if (result.changes.length === 0) { alert("Nenhuma otimização necessária."); return; }
+        if (result.changes.length === 0) { toast.info("Nenhuma otimização necessária."); return; }
         setOptimizationResult(result);
         setSettingsOpen(false);
     };
-    
+
     const applyOptimization = () => {
         if (optimizationResult) {
             setTopics(optimizationResult.topics);
@@ -568,10 +291,8 @@ function AppContent() {
     };
 
     const handleExport = () => {
-        const data = { version: 2, date: new Date().toISOString(), topics, simulados, config, scheduleProgress, dailyNotes };
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = `reviewflow-backup-${getTodayStr()}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); vibration.success();
+        downloadJSON(buildBackup({ topics, simulados, config, scheduleProgress, dailyNotes }), `reviewflow-backup-${getTodayStr()}.json`);
+        vibration.success();
     };
 
     const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -581,14 +302,12 @@ function AppContent() {
             try {
                 const data = JSON.parse(ev.target?.result as string);
                 validateBackup(data);
-                localStore.set('reviewflow_pre_import_backup_' + Date.now(), JSON.stringify({ topics, simulados, config, scheduleProgress, dailyNotes }));
-                const importedAt = Math.max(Date.now(), ...topics.map(t => t.updatedAt || 0), ...simulados.map(s => s.updatedAt || 0)) + 1;
-                setTopics([...data.topics.map(t => ({ ...t, updatedAt: importedAt })), ...topics.filter(t => !data.topics.some(imported => imported.id === t.id)).map(t => ({ ...t, deleted: true, updatedAt: importedAt }))]);
-                if (data.simulados) setSimulados([...data.simulados.map(s => ({ ...s, updatedAt: importedAt })), ...simulados.filter(s => !data.simulados!.some(imported => imported.id === s.id)).map(s => ({ ...s, deleted: true, updatedAt: importedAt }))]);
-                if (data.config) setConfig(data.config);
-                if (data.scheduleProgress) setScheduleProgress(data.scheduleProgress);
-                if (data.dailyNotes) setDailyNotes(data.dailyNotes);
-                alert('Importado!'); setSettingsOpen(false); vibration.success();
+                const current = { topics, simulados, config, scheduleProgress, dailyNotes };
+                localStore.set('reviewflow_pre_import_backup_' + Date.now(), JSON.stringify(current));
+                const next = applyBackup(current, data);
+                setTopics(next.topics); setSimulados(next.simulados); setConfig(next.config);
+                setScheduleProgress(next.scheduleProgress); setDailyNotes(next.dailyNotes);
+                toast.success('Backup importado.'); setSettingsOpen(false); vibration.success();
             } catch (err) { toast.error('Não foi possível importar', { description: err instanceof Error ? err.message : 'Confira o arquivo.' }); vibration.error(); }
         };
         reader.onerror = () => toast.error('Não foi possível ler o arquivo.');
@@ -736,15 +455,15 @@ function AppContent() {
             </AppShell></WorkspaceActions.Provider>
 
             {/* Modals */}
-            <EditTopicModal 
+            <MountWhenOpened open={addModalOpen}><EditTopicModal 
                 isOpen={addModalOpen} 
                 onClose={() => setAddModalOpen(false)} 
                 topic={null} 
                 onSave={handleAddTopic}
                 config={config} 
-            />
+            /></MountWhenOpened>
 
-            <EditTopicModal 
+            <MountWhenOpened open={!!editTopic}><EditTopicModal 
                 isOpen={!!editTopic} 
                 onClose={() => setEditTopic(null)} 
                 topic={editTopic} 
@@ -752,27 +471,22 @@ function AppContent() {
                 onDelete={handleDeleteTopic}
                 onEditReview={(rIdx) => editTopic && setHistoryEditData({tId: editTopic.id, rIdx})} 
                 config={config} 
-            />
+            /></MountWhenOpened>
 
-            <SimuladoModal 
+            <MountWhenOpened open={simuladoModalOpen}><SimuladoModal 
                 isOpen={simuladoModalOpen} 
                 onClose={() => setSimuladoModalOpen(false)} 
                 simulado={editingSimulado} 
                 onSave={handleSaveSimulado} 
                 onDelete={handleDeleteSimulado}
                 topics={topics} 
-            />
+            /></MountWhenOpened>
 
-            <SettingsModal 
+            <MountWhenOpened open={settingsOpen}><SettingsModal 
                 isOpen={settingsOpen} 
                 onClose={() => setSettingsOpen(false)} 
                 config={config} 
-                onSaveConfig={(c) => {
-                    if (c.useFSRS && (!config.useFSRS || c.fsrsRetention !== config.fsrsRetention || c.fsrsMaximumInterval !== config.fsrsMaximumInterval)) {
-                        setTopics(prev => prev.map(t => t.deleted ? t : t.reviews.some(r => r.done) ? withNextFSRSReview({ ...t, updatedAt: Date.now() }, c, t.reviews.find(r => !r.done)?.targetQ || t.reviews[0]?.targetQ || 20) : { ...t, reviews: t.reviews.slice(0, 1), updatedAt: Date.now() }));
-                    }
-                    setConfig(c); vibration.success();
-                }}
+                onSaveConfig={handleSaveConfig}
                 syncKey={syncKey}
                 onSaveKey={setSyncKey}
                 onExport={handleExport}
@@ -785,9 +499,9 @@ function AppContent() {
                 installPrompt={installPrompt}
                 onInstallApp={handleInstallApp}
                 onOpenTutorial={() => { setSettingsOpen(false); setTutorialOpen(true); }}
-            />
+            /></MountWhenOpened>
 
-            <ReviewModal 
+            <MountWhenOpened open={!!reviewData}><ReviewModal 
                 isOpen={!!reviewData} 
                 onClose={() => setReviewData(null)} 
                 topic={currentReviewTopic} 
@@ -798,43 +512,43 @@ function AppContent() {
                     setReviewData(null);
                     if (currentReviewTopic) setEditTopic(currentReviewTopic);
                 }}
-            />
+            /></MountWhenOpened>
 
-            <EditReviewHistoryModal
+            <MountWhenOpened open={!!historyEditData}><EditReviewHistoryModal
                 isOpen={!!historyEditData}
                 onClose={() => setHistoryEditData(null)}
                 topic={historyEditTopic}
                 reviewIdx={historyEditData?.rIdx ?? null}
                 onSave={handleHistoryEdit}
-            />
+            /></MountWhenOpened>
 
-            <OptimizationResultModal 
+            <MountWhenOpened open={!!optimizationResult}><OptimizationResultModal 
                 isOpen={!!optimizationResult} 
                 onClose={() => setOptimizationResult(null)} 
                 onConfirm={applyOptimization}
                 changes={optimizationResult?.changes || []} 
-            />
+            /></MountWhenOpened>
 
-            <OptimizationInfoModal
+            <MountWhenOpened open={optimizationInfoOpen}><OptimizationInfoModal
                 isOpen={optimizationInfoOpen}
                 onClose={() => setOptimizationInfoOpen(false)}
-            />
+            /></MountWhenOpened>
 
-            <SupportModal 
+            <MountWhenOpened open={supportModalOpen}><SupportModal 
                 isOpen={supportModalOpen}
                 onClose={() => setSupportModalOpen(false)}
-            />
+            /></MountWhenOpened>
 
-            <TutorialModal 
+            <MountWhenOpened open={tutorialOpen}><TutorialModal 
                 isOpen={tutorialOpen}
                 onClose={closeTutorial}
-            />
+            /></MountWhenOpened>
 
-            <SyncAdModal
+            <MountWhenOpened open={syncAdOpen}><SyncAdModal
                 isOpen={syncAdOpen}
                 onClose={() => setSyncAdOpen(false)}
                 onConfirm={() => syncNow(true)}
-            />
+            /></MountWhenOpened>
         </div>
     );
 }

@@ -13,3 +13,33 @@ export function validateBackup(value: unknown): asserts value is BackupData {
   if (value.dailyNotes !== undefined && (!object(value.dailyNotes) || !Object.values(value.dailyNotes).every(note => typeof note === 'string'))) throw new Error('As tarefas precisam conter textos válidos.');
   if (value.scheduleProgress !== undefined && (!object(value.scheduleProgress) || !Object.values(value.scheduleProgress).every(done => typeof done === 'boolean'))) throw new Error('O progresso do cronograma é inválido.');
 }
+
+export type StudySnapshot = { topics: Topic[]; simulados: Simulado[]; config: UserConfig; scheduleProgress: ScheduleProgress; dailyNotes: Record<string, string> };
+
+export function buildBackup(state: StudySnapshot, now = new Date()) {
+  return { version: 2, date: now.toISOString(), ...state };
+}
+
+/**
+ * Applies a validated backup over the current state. Items missing from the backup are
+ * tombstoned instead of dropped, and every item is stamped newer than anything local so
+ * the import also wins on other synced devices.
+ */
+export function applyBackup(current: StudySnapshot, data: BackupData, now = Date.now()) {
+  const importedAt = Math.max(now, ...current.topics.map(t => t.updatedAt || 0), ...current.simulados.map(s => s.updatedAt || 0)) + 1;
+  const topics = [
+    ...data.topics.map(t => ({ ...t, updatedAt: importedAt })),
+    ...current.topics.filter(t => !data.topics.some(imported => imported.id === t.id)).map(t => ({ ...t, deleted: true, updatedAt: importedAt })),
+  ];
+  const simulados = data.simulados ? [
+    ...data.simulados.map(s => ({ ...s, updatedAt: importedAt })),
+    ...current.simulados.filter(s => !data.simulados!.some(imported => imported.id === s.id)).map(s => ({ ...s, deleted: true, updatedAt: importedAt })),
+  ] : current.simulados;
+  return {
+    topics,
+    simulados,
+    config: data.config ?? current.config,
+    scheduleProgress: data.scheduleProgress ?? current.scheduleProgress,
+    dailyNotes: data.dailyNotes ?? current.dailyNotes,
+  };
+}
