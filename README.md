@@ -30,9 +30,9 @@ npm run desktop:build # Gerar executável portátil de protótipo
 
 ## Revisão adaptativa
 
-Em Ajustes → Algoritmo, configure FSRS-6, retenção desejada (padrão 90%) e intervalo máximo (padrão 730 dias). Novos usuários começam com FSRS ativo; configurações antigas são preservadas. Há também modo fixo com intervalos personalizados. O agendamento adaptativo usa o histórico de conclusões e gera uma única próxima revisão após cada conclusão, continuando por anos. Questões agregadas estimam recordação; flashcards com avaliação individual são uma evolução planejada.
+Em Ajustes → Algoritmo, configure o FSRS-7, retenção desejada (padrão 90%) e intervalo máximo (padrão 730 dias). Novos usuários começam com FSRS ativo; configurações antigas são preservadas. Há também modo fixo com intervalos personalizados. O agendamento adaptativo usa o histórico de conclusões e gera uma única próxima revisão após cada conclusão, continuando por anos. Questões agregadas estimam recordação; flashcards com avaliação individual são uma evolução planejada.
 
-O motor usa `ts-fsrs` 5.4.2 (FSRS-6, 21 parâmetros), sem cobrança por API. Passos em minutos estão desativados porque a unidade atual é um bloco diário de estudo. Pesos personalizados por usuário ainda não são treinados.
+O motor usa `ts-fsrs` 6 com o modelo FSRS-7 (dois traços de memória, pesos padrão), sem cobrança por API. Passos em minutos estão desativados porque a unidade atual é um bloco diário de estudo. Pesos personalizados por usuário ainda não são treinados.
 
 ## Dados e sincronização
 

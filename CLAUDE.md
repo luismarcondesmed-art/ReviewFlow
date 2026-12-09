@@ -1,6 +1,6 @@
 # ReviewFlow — contexto para o Claude
 
-Organizador pessoal de estudos com revisão espaçada (FSRS-6). PWA em React 19 + TypeScript + Vite + Tailwind 3, com versão desktop em Electron e sincronização opcional via Firebase. Interface e documentação em português; comentários de código em inglês.
+Organizador pessoal de estudos com revisão espaçada (FSRS-7). PWA em React 19 + TypeScript + Vite + Tailwind 3, com versão desktop em Electron e sincronização opcional via Firebase. Interface e documentação em português; comentários de código em inglês.
 
 Planejamento da 3.0: [docs/REVIEWFLOW-3.0-PONTO-DE-PARTIDA.md](docs/REVIEWFLOW-3.0-PONTO-DE-PARTIDA.md).
 
@@ -27,7 +27,7 @@ npm run build          # bundle + service worker
 - `src/services/localStore.ts`: dados de estudo no IndexedDB (banco `reviewflow`, stores `kv` e `meta`). As leituras são síncronas, vindas de um cache; as gravações vão em lote; as abas se avisam via BroadcastChannel. Se não houver IndexedDB, usa o localStorage. Os dados de estudo nunca vão direto para o `localStorage`: use `localStore.get/set`.
 - localStorage guarda só coisas pequenas: tema, barra lateral, tutorial, `reviewflow_sync_key`, `reviewflow_sync_meta:*` e o lease de sincronização.
 - `src/services/syncMerge.ts` + `cloudSync.ts`: mescla por item usando `updatedAt` e marca de exclusão (`deleted`), em vez de apagar de verdade. Não remova itens de arrays: marque `deleted: true` e atualize `updatedAt`.
-- `src/services/fsrsService.ts`: agendamento via `ts-fsrs` 5.4.2. Cada conclusão gera exatamente uma revisão futura.
+- `src/services/fsrsService.ts`: agendamento FSRS-7 via `ts-fsrs` 6 (`defineScheduler` + `FSRS7Model`, pesos padrão). O cartão salvo guarda `model: "fsrs-7"`; o agendamento é recalculado a partir do histórico, então trocar de modelo não exige migração. Cada conclusão gera exatamente uma revisão futura.
 - `src/views/view-*.tsx`: telas carregadas sob demanda (lazy). `src/modals/`, `src/components/`, `src/utils/`.
 - Cronogramas fixos (`medcofSchedule`, `medreviewSchedule`, `estrategiaSchedule`, `fafipaSchedule`) são dados grandes embutidos no código.
 - `api/ai/[action].ts`: rota reservada que hoje responde 503. A IA fica desativada (`VITE_ENABLE_AI=false`) e não há chave de provedor no frontend.

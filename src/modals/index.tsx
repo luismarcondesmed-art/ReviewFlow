@@ -1178,7 +1178,7 @@ export const SettingsModal = ({
               <div className="p-5 bg-white dark:bg-white/5 rounded-[24px] space-y-4 border border-slate-100 dark:border-white/5 shadow-sm">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
-                    <Zap size={18} className="text-amber-500" /> Revisão adaptativa · FSRS-6
+                    <Zap size={18} className="text-amber-500" /> Revisão adaptativa · FSRS-7
                   </h4>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input

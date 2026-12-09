@@ -63,14 +63,16 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       emptyOutDir: true,
       chunkSizeWarningLimit: 1000,
-      rollupOptions: {
+      rolldownOptions: {
         input: {
           main: resolve(__dirname, 'index.html')
         },
         output: {
-          manualChunks: {
-            'vendor-react': ['react', 'react-dom'],
-            'vendor-ui': ['framer-motion', 'lucide-react', 'canvas-confetti']
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              { name: 'vendor-ui', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils|lucide-react|canvas-confetti)[\\/]/ }
+            ]
           }
         }
       }
