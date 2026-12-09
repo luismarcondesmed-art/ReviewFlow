@@ -1,0 +1,67 @@
+{
+  "format": "reviewflow.schedule",
+  "version": 1,
+  "id": "direito-constitucional-trf-2027",
+  "title": "Direito Constitucional — TRF 2027",
+  "description": "Cronograma de 2 semanas montado a partir do edital.",
+  "source": "Edital TRF 2027",
+  "track": "concurso",
+  "startDate": "2027-01-04",
+  "endDate": "2027-01-15",
+  "examDate": "2027-05-16",
+  "blocks": [
+    {
+      "id": "semana-1",
+      "title": "Semana 1 — Fundamentos",
+      "week": 1,
+      "startDate": "2027-01-04",
+      "endDate": "2027-01-08",
+      "lessons": [
+        {
+          "id": "dc-01",
+          "title": "Princípios fundamentais",
+          "subject": "Direito Constitucional",
+          "area": "Direito Público",
+          "date": "2027-01-04",
+          "durationMinutes": 90,
+          "priority": "essential",
+          "tags": ["teoria", "lei seca"]
+        },
+        {
+          "id": "dc-02",
+          "title": "Direitos e garantias fundamentais",
+          "subject": "Direito Constitucional",
+          "area": "Direito Público",
+          "date": "2027-01-06",
+          "durationMinutes": 120,
+          "priority": "high",
+          "notes": "Art. 5º completo; focar nos remédios constitucionais."
+        }
+      ]
+    },
+    {
+      "id": "semana-2",
+      "title": "Semana 2 — Organização do Estado",
+      "week": 2,
+      "lessons": [
+        {
+          "id": "dc-03",
+          "title": "Organização político-administrativa",
+          "subject": "Direito Constitucional",
+          "date": "2027-01-11",
+          "priority": "medium",
+          "link": "https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm"
+        },
+        {
+          "id": "dc-04",
+          "title": "Exercícios da banca",
+          "subject": "Direito Constitucional",
+          "date": "2027-01-14",
+          "durationMinutes": 60,
+          "priority": "optional",
+          "extra": { "questoes": 40 }
+        }
+      ]
+    }
+  ]
+}
