@@ -6,7 +6,7 @@ import { validateBackup } from './backup';
 
 export function syncPayload(local: StudyData, remote: Partial<StudyData>, base: Partial<StudyData>) {
   const merged = mergeStudyData(local, remote, base);
-  const remoteFields = Object.fromEntries(Object.keys(merged).map(key => [key, remote[key]]));
+  const remoteFields = Object.fromEntries((Object.keys(merged) as (keyof StudyData)[]).map(key => [key, remote[key]]));
   return { merged, needsWrite: stableJSON(merged) !== stableJSON(remoteFields) };
 }
 
