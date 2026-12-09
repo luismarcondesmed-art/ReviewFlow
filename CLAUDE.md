@@ -1,8 +1,8 @@
 # ReviewFlow — contexto para o Claude
 
-Organizador pessoal de estudos com revisão espaçada (FSRS-7). PWA em React 19 + TypeScript + Vite + Tailwind 3, com versão desktop em Electron e sincronização opcional via Firebase. Interface e documentação em português; comentários de código em inglês.
+Organizador pessoal de estudos com revisão espaçada (FSRS-7). PWA em React 19 + TypeScript 7 + Vite 8 (Rolldown) + Tailwind 3, com versão desktop em Electron e sincronização opcional via Firebase. Interface e documentação em português; comentários de código em inglês.
 
-Planejamento da 3.0: [docs/REVIEWFLOW-3.0-PONTO-DE-PARTIDA.md](docs/REVIEWFLOW-3.0-PONTO-DE-PARTIDA.md).
+Planejamento da 3.0: escopo e etapas em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW-3.0.md); inventário de funções em [docs/REVIEWFLOW-3.0-INVENTARIO.md](docs/REVIEWFLOW-3.0-INVENTARIO.md); linha de base em [docs/REVIEWFLOW-3.0-PONTO-DE-PARTIDA.md](docs/REVIEWFLOW-3.0-PONTO-DE-PARTIDA.md).
 
 ## Comandos
 
@@ -17,26 +17,27 @@ npm run build          # bundle + service worker
 
 - Não rode `npm run autosubmit`, `npm run submit` nem `.update.bat`: eles criam commit e fazem push sozinhos.
 - `npm run deploy` publica em produção na Vercel. Só rode se o usuário pedir.
+- `.npmrc` usa `legacy-peer-deps` por causa de um peer opcional do Babel 8 na cadeia do `@vitejs/plugin-react` 6.
 - Neste ambiente o npm bloqueia scripts de instalação. O app web funciona assim; para o Electron, rode `npm run desktop:runtime` antes.
 
 ## Arquitetura
 
 - `src/index.tsx`: aguarda `localStore.init()` e depois renderiza `App`.
-- `src/App.tsx`: estado principal e handlers. É grande e a divisão está pendente (P2).
+- `src/App.tsx`: estado de tela e diálogos, ligando ações às telas. As regras de estudo ficam em `services/studyActions.ts` (funções puras e testadas: criar tema, concluir/editar revisão, simulados, replanejamento do FSRS); os efeitos do app (tema, PWA, lembretes, XP) em `hooks/useAppEnvironment.ts`; `ErrorBoundary` e telas lazy em `src/app/`.
 - `src/hooks/index.ts` → `useSync`: dono dos dados de estudo (`topics`, `simulados`, `config`, `scheduleProgress`, `dailyNotes`). Cuida da persistência local, da mescla entre abas e da sincronização com o Firebase.
 - `src/services/localStore.ts`: dados de estudo no IndexedDB (banco `reviewflow`, stores `kv` e `meta`). As leituras são síncronas, vindas de um cache; as gravações vão em lote; as abas se avisam via BroadcastChannel. Se não houver IndexedDB, usa o localStorage. Os dados de estudo nunca vão direto para o `localStorage`: use `localStore.get/set`.
 - localStorage guarda só coisas pequenas: tema, barra lateral, tutorial, `reviewflow_sync_key`, `reviewflow_sync_meta:*` e o lease de sincronização.
 - `src/services/syncMerge.ts` + `cloudSync.ts`: mescla por item usando `updatedAt` e marca de exclusão (`deleted`), em vez de apagar de verdade. Não remova itens de arrays: marque `deleted: true` e atualize `updatedAt`.
 - `src/services/fsrsService.ts`: agendamento FSRS-7 via `ts-fsrs` 6 (`defineScheduler` + `FSRS7Model`, pesos padrão). O cartão salvo guarda `model: "fsrs-7"`; o agendamento é recalculado a partir do histórico, então trocar de modelo não exige migração. Cada conclusão gera exatamente uma revisão futura.
-- `src/views/view-*.tsx`: telas carregadas sob demanda (lazy). `src/modals/`, `src/components/`, `src/utils/`.
-- Cronogramas fixos (`medcofSchedule`, `medreviewSchedule`, `estrategiaSchedule`, `fafipaSchedule`) são dados grandes embutidos no código.
+- `src/views/view-*.tsx`: telas carregadas sob demanda (lazy). `src/modals/`: um arquivo por modal, carregado na primeira abertura via `MountWhenOpened` (use `portal` para modais abertos de dentro de uma tela: a área de trabalho tem `transform`/`backdrop-filter` e prende `position: fixed`). `src/components/`, `src/utils/`.
+- Cronogramas prontos (`medcofSchedule`, `medreviewSchedule`, `estrategiaSchedule`, `fafipaSchedule`) são dados grandes embutidos no código, cada um num chunk carregado por `services/schedulePresets.ts` (`useSchedulePreset`). Não importe esses arquivos estaticamente.
 - `api/ai/[action].ts`: rota reservada que hoje responde 503. A IA fica desativada (`VITE_ENABLE_AI=false`) e não há chave de provedor no frontend.
 - `desktop/`: Electron (`main.cjs`, `security.cjs` com testes `node --test`).
 
 ## Convenções
 
 - O repositório guarda LF; no Windows a cópia de trabalho usa CRLF (`core.autocrlf=true`). Edições por script devem lidar com `\r\n`.
-- TypeScript tem `strict: false`. Ative aos poucos, por módulo, sem ligar tudo de uma vez.
+- TypeScript com `strict: true` (lib ES2022). Código novo sem `any`.
 - Testes ficam ao lado do serviço (`*.test.ts`). Para IndexedDB use `fake-indexeddb`.
 - Commits: mensagem convencional (`feat:`, `fix:`, `chore:`). O Git local usa a identidade do dono do repositório.
 - A CI do GitHub (`.github/workflows/ci.yml`) roda `npm run check` e `npm run build`. A Vercel faz o deploy da `main` e cria previews dos PRs. O build do Cloudflare Workers foi desconectado em 09/12/2026.
