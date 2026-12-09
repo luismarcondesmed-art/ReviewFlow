@@ -1049,7 +1049,7 @@ export const CronogramaView = ({
             </div>
 
             {/* Modal Interativo de Questões com IA */}
-            <MountWhenOpened open={!!activeQuestionTopic}><FafipaQuestionModal 
+            <MountWhenOpened portal open={!!activeQuestionTopic}><FafipaQuestionModal 
                 isOpen={!!activeQuestionTopic}
                 onClose={() => setActiveQuestionTopic(null)}
                 initialTopic={activeQuestionTopic?.topic || 'FAFIPA'}
@@ -1061,7 +1061,7 @@ export const CronogramaView = ({
 
             {/* Modal de Raio-X da Banca com IA */}
             {activeAnalysisTopic && (
-                <MountWhenOpened open={true}><FafipaTopicAnalysisModal
+                <MountWhenOpened portal open={true}><FafipaTopicAnalysisModal
                     isOpen={!!activeAnalysisTopic}
                     onClose={() => setActiveAnalysisTopic(null)}
                     topicName={activeAnalysisTopic.topicName}
@@ -1078,7 +1078,7 @@ export const CronogramaView = ({
             )}
 
             {/* Modal da Matriz dos 56 Temas Oficiais FAFIPA */}
-            <MountWhenOpened open={isTemasModalOpen}><FafipaTemasModal 
+            <MountWhenOpened portal open={isTemasModalOpen}><FafipaTemasModal 
                 isOpen={isTemasModalOpen}
                 onClose={() => setIsTemasModalOpen(false)}
                 scheduleProgress={scheduleProgress}
