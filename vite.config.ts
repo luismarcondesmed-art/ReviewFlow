@@ -1,5 +1,6 @@
-import { defineConfig, loadEnv } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import babel from '@rolldown/plugin-babel'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -7,12 +8,28 @@ import { VitePWA } from 'vite-plugin-pwa'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
+// Serves the 3.0 page for /nova/* client routes in `vite dev` and `vite preview`, like vercel.json does
+// in production. Without it the default SPA fallback would answer with the 2.0 index.html.
+const novaFallback: Plugin = {
+  name: 'reviewflow-nova-fallback',
+  configureServer(server) { server.middlewares.use(rewriteNova) },
+  configurePreviewServer(server) { server.middlewares.use(rewriteNova) },
+}
+function rewriteNova(req: { url?: string; headers: { accept?: string } }, _res: unknown, next: () => void) {
+  const path = req.url?.split('?')[0] ?? ''
+  if (/^\/nova(\/[^.]*)?$/.test(path) && req.headers.accept?.includes('text/html')) req.url = '/nova/index.html'
+  next()
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, (process as any).cwd(), '')
 
   return {
     plugins: [
       react(),
+      novaFallback,
+      // React Compiler only for the 3.0 app; the 2.0 code keeps its manual memoisation.
+      babel({ include: /src[\\/]v3[\\/].*\.tsx?$/, presets: [reactCompilerPreset()] }),
       VitePWA({
         registerType: 'prompt',
         includeAssets: ['icon.svg'],
@@ -42,7 +59,8 @@ export default defineConfig(({ mode }) => {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: false,
-          navigateFallbackDenylist: [/^\/api\//]
+          // /nova is the 3.0 preview; its offline support comes in stage 9.
+          navigateFallbackDenylist: [/^\/api\//, /^\/nova(\/|$)/]
         },
         devOptions: {
           enabled: false
@@ -65,7 +83,8 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 1000,
       rolldownOptions: {
         input: {
-          main: resolve(__dirname, 'index.html')
+          main: resolve(__dirname, 'index.html'),
+          nova: resolve(__dirname, 'nova/index.html')
         },
         output: {
           codeSplitting: {

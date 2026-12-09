@@ -1,0 +1,24 @@
+import { createBrowserRouter, Navigate } from 'react-router';
+import { Shell } from './Shell';
+import { CronogramaPage } from './pages/CronogramaPage';
+import { HojePage } from './pages/HojePage';
+import { AjustesPage, ProgressoPage, RevisarPage } from './pages/placeholders';
+
+export const BASENAME = '/nova';
+
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <Shell />,
+    children: [
+      { index: true, element: <Navigate to="/hoje" replace /> },
+      { path: 'hoje', element: <HojePage /> },
+      { path: 'cronograma', element: <CronogramaPage /> },
+      { path: 'revisar', element: <RevisarPage /> },
+      { path: 'progresso', element: <ProgressoPage /> },
+      { path: 'ajustes', element: <AjustesPage /> },
+      { path: '*', element: <Navigate to="/hoje" replace /> },
+    ],
+  },
+], { basename: BASENAME });

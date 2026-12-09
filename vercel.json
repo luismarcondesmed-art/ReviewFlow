@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/nova", "destination": "/nova/index.html" },
+    { "source": "/nova/(.*)", "destination": "/nova/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

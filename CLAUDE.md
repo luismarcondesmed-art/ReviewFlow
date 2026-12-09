@@ -9,9 +9,10 @@ Planejamento da 3.0: escopo e etapas em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW
 ```sh
 npm ci                 # Node 24
 npm run dev            # http://localhost:3000 (config de preview em .claude/launch.json)
-npm run lint           # tsc --noEmit + Biome (só no código da 3.0: src/domain, src/data)
+npm run lint           # tsc --noEmit + Biome (só no código da 3.0: src/domain, src/data, src/v3, e2e)
 npm test               # vitest (src/**/*.test.ts, ambiente node)
 npm run check          # lint + testes + checagem do desktop — rodar antes de commitar
+npm run test:e2e       # Playwright na 3.0 (/nova), desktop e celular, com armazenamento em memória
 npm run build          # bundle + service worker
 ```
 
@@ -32,7 +33,7 @@ npm run build          # bundle + service worker
 - `src/views/view-*.tsx`: telas carregadas sob demanda (lazy). `src/modals/`: um arquivo por modal, carregado na primeira abertura via `MountWhenOpened` (use `portal` para modais abertos de dentro de uma tela: a área de trabalho tem `transform`/`backdrop-filter` e prende `position: fixed`). `src/components/`, `src/utils/`.
 - Cronogramas prontos (`medcofSchedule`, `medreviewSchedule`, `estrategiaSchedule`, `fafipaSchedule`) são dados grandes embutidos no código, cada um num chunk carregado por `services/schedulePresets.ts` (`useSchedulePreset`). Não importe esses arquivos estaticamente.
 - `api/ai/[action].ts`: rota reservada que hoje responde 503. A IA fica desativada (`VITE_ENABLE_AI=false`) e não há chave de provedor no frontend.
-- 3.0 (em construção, ainda sem telas): tipos em `src/domain/` (entidades, formato de cronograma v1 com validador); dados via `StudyRepository` em `src/data/`, com implementação no Firestore offline (`users/{uid}/{coleção}`, conta anônima) e em memória para testes. Sem IndexedDB próprio nem sincronização manual, e sem importar dados da 2.0. Plano em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW-3.0.md); modelo em [docs/MODELO-DE-DADOS-3.0.md](docs/MODELO-DE-DADOS-3.0.md).
+- 3.0 (prévia em `/nova`): entrada `nova/index.html` → `src/v3/main.tsx` (React Router com `basename` `/nova`, quatro abas em `src/v3/pages/`, CSS neutro provisório). O React Compiler é aplicado só a `src/v3/` (`vite.config.ts`). Tipos em `src/domain/`; dados via `StudyRepository` (`src/data/`) com Firestore offline (`users/{uid}/{coleção}`, conta anônima) ou memória quando faltam as variáveis do Firebase ou com `VITE_RF3_LOCAL=true`. Ler dados na tela com `useCollection`. Sem IndexedDB próprio, sem sincronização manual, sem importar dados da 2.0. `/nova/*` é reescrito para a página da 3.0 no `vercel.json` e no servidor do Vite; o service worker da 2.0 não intercepta `/nova`. Plano em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW-3.0.md); modelo em [docs/MODELO-DE-DADOS-3.0.md](docs/MODELO-DE-DADOS-3.0.md).
 - `desktop/`: Electron (`main.cjs`, `security.cjs` com testes `node --test`).
 
 ## Convenções
@@ -42,7 +43,7 @@ npm run build          # bundle + service worker
 - Código novo da 3.0 passa no Biome (`biome.json`); ao criar pastas da 3.0, inclua-as em `files.includes`.
 - Testes ficam ao lado do serviço (`*.test.ts`). Para IndexedDB use `fake-indexeddb`.
 - Commits: mensagem convencional (`feat:`, `fix:`, `chore:`). O Git local usa a identidade do dono do repositório.
-- A CI do GitHub (`.github/workflows/ci.yml`) roda `npm run check` e `npm run build`. A Vercel faz o deploy da `main` e cria previews dos PRs. O build do Cloudflare Workers foi desconectado em 09/12/2026.
+- A CI do GitHub (`.github/workflows/ci.yml`) roda `npm run check`, `npm run build` e os testes de ponta a ponta. A Vercel faz o deploy da `main` e cria previews dos PRs. O build do Cloudflare Workers foi desconectado em 09/12/2026.
 
 ## Cuidados
 

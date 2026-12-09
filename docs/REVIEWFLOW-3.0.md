@@ -47,8 +47,8 @@ Cada etapa sai em uma branch a partir da `main`, com PR, CI verde e Auto-fix lig
 | --- | --- | --- |
 | 1 | **Fundação** ✅ | Dependências atualizadas, `npm audit` limpo, TypeScript 7 `strict`, Vite 8, FSRS-7, carga sob demanda, inventário da 2.0. |
 | 2 | **Modelo de dados** ✅ | Entidades (perfil, matéria, cronograma, aula, tema, sessão, revisão, simulado, baralho, cartão), repositório sobre o Firestore offline, formato de cronograma v1 com validador, regras do Firestore no repositório, lint (Biome) no código novo. |
-| 3 | **Base do app 3.0** | Entrada própria (`src/v3/`, servida em `/nova` enquanto a 2.0 segue em `/`), rotas, Tailwind 4, React Compiler, conta anônima e repositório ligados, esqueleto das quatro abas e testes de ponta a ponta (Playwright). Sem visual definitivo ainda. |
-| 4 | **Design system** | Identidade nova (tipografia serifada, cores, espaçamento, movimento), componentes base, padrão de "explicação em botão", layout de celular com barra inferior. Protótipo das quatro abas antes de implementar. |
+| 3 | **Base do app 3.0** ✅ | Entrada própria (`src/v3/`, servida em `/nova` enquanto a 2.0 segue em `/`), rotas (React Router), React Compiler só no código novo, conta anônima e repositório ligados, esqueleto das quatro abas com importação de JSON funcionando e testes de ponta a ponta (Playwright, desktop e celular) na CI. |
+| 4 | **Design system** | Tailwind 4 (ou CSS próprio) escolhido junto com a identidade nova (tipografia serifada, cores, espaçamento, movimento), componentes base, padrão de "explicação em botão", layout de celular com barra inferior. Protótipo das quatro abas antes de implementar. |
 | 5 | **Cronograma** | Presets no formato novo, importação de JSON (inclusive abrir o arquivo direto no app), editor para montar do zero, prompt copiável para IA, visão de lista e de calendário. |
 | 6 | **Hoje** | Aulas e revisões do dia separadas, carga estimada pelo tempo disponível na semana, temporizador que registra o tempo estudado. |
 | 7 | **Revisar** | Temas com FSRS-7 e flashcards (baralhos, 4 avaliações, importação/exportação em CSV e JSON). |
@@ -73,3 +73,4 @@ Saem: a aba ChatGPT (vira o botão de prompt dentro de Cronograma e Flashcards),
 
 - **Etapa 1 — Fundação**: concluída em 09/12/2026 (PR #6). Resultado em [REVIEWFLOW-3.0-INVENTARIO.md](REVIEWFLOW-3.0-INVENTARIO.md).
 - **Etapa 2 — Modelo de dados**: concluída em 09/12/2026 (PRs #7 e #8). A revisão do PR #8 trocou o IndexedDB feito à mão pelo Firestore offline, criou Matéria e Simulado, pôs as regras do Firestore no repositório e o lint no código novo. Veja [MODELO-DE-DADOS-3.0.md](MODELO-DE-DADOS-3.0.md) e [FORMATO-CRONOGRAMA.md](FORMATO-CRONOGRAMA.md).
+- **Etapa 3 — Base do app 3.0**: concluída em 09/12/2026 (PR #9). A prévia abre em `/nova`. O Tailwind 4 passou para a etapa 4: ele não convive com o Tailwind 3 da 2.0 no mesmo build, e a escolha faz mais sentido junto com o visual novo. Por enquanto a 3.0 usa um CSS neutro e mínimo.
