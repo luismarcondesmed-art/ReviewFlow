@@ -1,5 +1,5 @@
 import {
-  PRIORITIES, SCHEDULE_FORMAT, SCHEDULE_VERSION, TRACKS, slug,
+  PRIORITIES, SAFE_ID, SCHEDULE_FORMAT, SCHEDULE_VERSION, TRACKS, slug,
   type ScheduleBlock, type ScheduleExtra, type ScheduleLesson, type SchedulePriority, type ScheduleTrack, type StudySchedule,
 } from './format';
 
@@ -102,6 +102,16 @@ class Reader {
     return tags.length ? tags.slice(0, SCHEDULE_LIMITS.tags) : undefined;
   }
 
+  /** Explicit ids are kept when safe; anything else (slashes, spaces, too long) becomes a slug, with a warning. */
+  id(obj: Record<string, unknown>, path: string, fallback: () => string) {
+    const raw = this.text(obj, 'id', path, { max: 300 });
+    if (!raw) return fallback();
+    if (SAFE_ID.test(raw)) return raw;
+    const fixed = slug(raw);
+    this.warn(`${path}.id`, `id "${raw}" ajustado para "${fixed}" (use só letras, números, - _ e ., até 80 caracteres).`);
+    return fixed;
+  }
+
   link(obj: Record<string, unknown>, path: string) {
     const value = this.text(obj, 'link', path, { max: 2000 });
     if (!value) return undefined;
@@ -157,7 +167,7 @@ export function parseSchedule(input: unknown): ScheduleParseResult {
     if (!isObject(rawBlock)) { r.error(bp, 'cada bloco precisa ser um objeto.'); return; }
     const blockTitle = r.text(rawBlock, 'title', bp, { required: true });
     const week = r.integer(rawBlock, 'week', bp, 0, 520);
-    let blockId = r.text(rawBlock, 'id', bp, { max: 120 }) || slug(blockTitle ?? `bloco-${b + 1}`);
+    let blockId = r.id(rawBlock, bp, () => slug(blockTitle ?? `bloco-${b + 1}`));
     if (blockIds.has(blockId)) { const unique = `${blockId}-${b + 1}`; r.warn(`${bp}.id`, `id repetido "${blockId}"; usado "${unique}".`); blockId = unique; }
     blockIds.add(blockId);
     const startDate = r.date(rawBlock, 'startDate', bp);
@@ -174,7 +184,7 @@ export function parseSchedule(input: unknown): ScheduleParseResult {
       const subject = r.text(rawLesson, 'subject', lp) ?? r.text(rawLesson, 'area', lp);
       if (!subject) r.error(`${lp}.subject`, 'informe a disciplina da aula.');
       const teacher = r.text(rawLesson, 'teacher', lp);
-      let id = r.text(rawLesson, 'id', lp, { max: 200 }) || slug(blockId, subject, lessonTitle, teacher);
+      let id = r.id(rawLesson, lp, () => slug(blockId, subject, lessonTitle, teacher));
       const firstPath = lessonIds.get(id);
       if (firstPath) {
         if (rawLesson.id) r.error(`${lp}.id`, `id "${id}" já usado em ${firstPath}; cada aula precisa de um id único.`);
@@ -204,7 +214,7 @@ export function parseSchedule(input: unknown): ScheduleParseResult {
   if (r.errors.length || !title) return { ok: false, errors: r.errors, warnings: r.warnings };
   const schedule: StudySchedule = strip({
     format: SCHEDULE_FORMAT, version: SCHEDULE_VERSION,
-    id: r.text(data, 'id', '$', { max: 120 }) || slug(title),
+    id: r.id(data, '$', () => slug(title)),
     title,
     description: r.longText(data, 'description', '$'),
     source: r.text(data, 'source', '$'),

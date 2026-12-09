@@ -47,6 +47,9 @@ const SYSTEM_PARAMS = {
 
 // --- Logic ---
 
+/** YYYY-MM-DD of the local calendar day. Never use toISOString() for this: it is UTC and turns into tomorrow after 21:00 in Brasília. */
+export const toLocalDateStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export const getTodayStr = () => new Date(new Date().getTime() - (new Date().getTimezoneOffset() * 60000)).toISOString().split('T')[0];
 
 export const calculateStreak = (topics: Topic[], simulados: Simulado[]): number => {
@@ -378,33 +381,6 @@ export const generateSchedule = (date: string, importanceId: ImportanceType): Re
     return generateSmartSchedule(date, undefined, importanceId, []);
 };
 
-export const getStreak = (topics: Topic[], simulados: Simulado[]) => {
-    const activityMap = new Set<string>();
-    topics.forEach(t => {
-        if(t.deleted) return;
-        t.reviews.forEach(r => { if(r.done) activityMap.add(r.date); });
-    });
-    simulados.forEach(s => { activityMap.add(s.dateTaken.split('T')[0]); });
-
-    let currentStreak = 0;
-    const today = new Date();
-    let d = new Date(today);
-    const todayStr = d.toISOString().split('T')[0];
-    
-    if (!activityMap.has(todayStr)) d.setDate(d.getDate() - 1);
-    
-    for(let i=0; i<365; i++) {
-        const dateStr = d.toISOString().split('T')[0];
-        if (activityMap.has(dateStr)) {
-            currentStreak++;
-            d.setDate(d.getDate() - 1);
-        } else {
-            break;
-        }
-    }
-    return currentStreak;
-};
-
 export const getLevelInfo = (totalXP: number) => {
     const CONSTANT = 225;
     const level = Math.floor(Math.sqrt(totalXP / CONSTANT)) || 1;
@@ -444,7 +420,7 @@ export const filterDataByRange = (data: any[], dateKey: string, range: 'week' | 
     if (range === 'year') cutoff.setFullYear(today.getFullYear() - 1);
     if (range === 'all') return data;
 
-    const cutoffStr = cutoff.toISOString().split('T')[0];
+    const cutoffStr = toLocalDateStr(cutoff);
     return data.filter(item => {
         const d = item[dateKey];
         // Handle both YYYY-MM-DD and ISO strings
@@ -460,11 +436,11 @@ export const calculateDetailedStats = (topics: Topic[], simulados: Simulado[], r
     // Determine start of week (Sunday)
     const startOfWeek = new Date(today);
     startOfWeek.setDate(today.getDate() - today.getDay());
-    const startOfWeekStr = startOfWeek.toISOString().split('T')[0];
+    const startOfWeekStr = toLocalDateStr(startOfWeek);
 
     // Determine start of month
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    const startOfMonthStr = startOfMonth.toISOString().split('T')[0];
+    const startOfMonthStr = toLocalDateStr(startOfMonth);
 
     let totalToday = 0;
     let totalRange = 0;
@@ -476,7 +452,7 @@ export const calculateDetailedStats = (topics: Topic[], simulados: Simulado[], r
     if (range === 'week') cutoff.setDate(today.getDate() - 7);
     if (range === 'month') cutoff.setMonth(today.getMonth() - 1);
     if (range === 'year') cutoff.setFullYear(today.getFullYear() - 1);
-    const cutoffStr = range === 'all' ? '1970-01-01' : cutoff.toISOString().split('T')[0];
+    const cutoffStr = range === 'all' ? '1970-01-01' : toLocalDateStr(cutoff);
 
     const processItem = (date: string, count: number, timeSpent?: number) => {
         if (date === todayStr) totalToday += count;

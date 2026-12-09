@@ -5,7 +5,7 @@ import { mergeStudyData,preserveInFlightChanges,type StudyData } from '../servic
 import { syncErrorMessage } from '../services/syncSafety';
 import { parseSyncMeta,fastSync,nextSyncTime, prioritySyncProfile,stableJSON,syncInterval,validSyncCode,type SyncMeta } from '../services/syncPolicy';
 import { ScheduleProgress,Simulado,Topic,UserConfig } from '../types';
-import { getTodayStr } from '../utils';
+import { getTodayStr, toLocalDateStr } from '../utils';
 import { localStore,STUDY_KEYS,SYNC_BASE_KEY } from '../services/localStore';
 
 const defaults: UserConfig = { examDate: '', targetAccuracy: 80, useFSRS: true, fsrsRetention: .9, fsrsMaximumInterval: 730 };
@@ -274,7 +274,7 @@ export const useAnalytics = (
         let minDate = new Date('2000-01-01');
         if (period === '7d') minDate = new Date(now.getTime() - 7 * 86400000);
         if (period === '30d') minDate = new Date(now.getTime() - 30 * 86400000);
-        const minDateStr = minDate.toISOString().split('T')[0];
+        const minDateStr = toLocalDateStr(minDate);
 
         if (typeFilter !== 'simulados') {
             topics.forEach(t => {

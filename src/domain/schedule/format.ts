@@ -61,10 +61,13 @@ export interface StudySchedule {
 
 export const lessonsOf = (schedule: StudySchedule) => schedule.blocks.flatMap(block => block.lessons);
 
-/** Deterministic slug used for ids that the source did not provide. */
+/** Ids become Firestore document ids (lessons are `{schedule}~{lesson}`), so they stay short and plain. */
+export const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
+
+/** Deterministic slug used for ids that the source did not provide (always matches SAFE_ID). */
 export function slug(...parts: (string | number | undefined)[]) {
   return parts.filter(p => p !== undefined && p !== '').join('-')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-    .slice(0, 120) || 'item';
+    .slice(0, 80).replace(/-+$/, '') || 'item';
 }
