@@ -1,26 +1,31 @@
-import type { Lesson, Schedule, ScheduleOrigin } from '../entities';
+import { subjectIdFor, type Lesson, type Schedule, type ScheduleOrigin, type Subject } from '../entities';
 import type { StudySchedule } from './format';
 
-export const lessonKey = (scheduleId: string, sourceId: string) => `${scheduleId}/${sourceId}`;
+export const lessonKey = (scheduleId: string, sourceId: string) => `${scheduleId}~${sourceId}`;
 
-export interface ScheduleImport {
+export interface ScheduleImportPlan {
   schedule: Schedule;
-  /** Lessons to write (new, changed or tombstoned). */
+  /** Subjects mentioned by the file that do not exist yet. */
+  newSubjects: Subject[];
+  /** Lessons to write (new or changed). */
   lessons: Lesson[];
-  stats: { added: number; updated: number; removed: number; kept: number };
+  /** Lessons that left the file. */
+  removedLessonIds: string[];
+  stats: { added: number; updated: number; removed: number; kept: number; newSubjects: number };
 }
 
 /**
- * Turns a validated schedule file into rows. When the same schedule is imported again, lessons keep
- * their progress (status, doneAt, createdAt); lessons that left the file are tombstoned, not erased.
+ * Turns a validated schedule file into writes. When the same schedule is imported again, lessons keep
+ * their progress (status, doneAt, createdAt) and unchanged lessons are not rewritten.
  */
-export function scheduleToEntities(
+export function planScheduleImport(
   file: StudySchedule,
-  options: { now: number; origin: ScheduleOrigin; existing?: { schedule?: Schedule; lessons: Lesson[] } },
-): ScheduleImport {
+  options: { now: number; origin: ScheduleOrigin; existing?: { schedule?: Schedule; lessons: Lesson[]; subjectIds: Iterable<string> } },
+): ScheduleImportPlan {
   const { now, origin } = options;
   const previous = options.existing?.schedule;
   const previousLessons = new Map((options.existing?.lessons ?? []).map(l => [l.id, l]));
+  const knownSubjects = new Set(options.existing?.subjectIds ?? []);
 
   const schedule: Schedule = strip({
     id: file.id,
@@ -38,35 +43,39 @@ export function scheduleToEntities(
     extra: file.extra,
   });
 
-  const stats = { added: 0, updated: 0, removed: 0, kept: 0 };
+  const newSubjects: Subject[] = [];
+  const stats = { added: 0, updated: 0, removed: 0, kept: 0, newSubjects: 0 };
   const lessons: Lesson[] = [];
   const seen = new Set<string>();
   let order = 0;
   for (const block of file.blocks) {
     for (const source of block.lessons) {
+      const subjectId = subjectIdFor(source.subject);
+      if (!knownSubjects.has(subjectId)) {
+        knownSubjects.add(subjectId);
+        newSubjects.push(strip({ id: subjectId, name: source.subject, area: source.area, createdAt: now, updatedAt: now }));
+      }
       const id = lessonKey(file.id, source.id);
       seen.add(id);
       const old = previousLessons.get(id);
-      const { id: sourceId, ...content } = source;
+      const { id: sourceId, subject: _subject, ...content } = source;
       const next: Lesson = strip({
         ...content,
-        id, sourceId, scheduleId: file.id, blockId: block.id, order: order++,
-        status: old && !old.deleted ? old.status : 'pending',
-        doneAt: old && !old.deleted ? old.doneAt : undefined,
+        id, sourceId, subjectId, scheduleId: file.id, blockId: block.id, order: order++,
+        status: old?.status ?? 'pending',
+        doneAt: old?.doneAt,
         createdAt: old?.createdAt ?? now,
         updatedAt: now,
       });
-      if (!old || old.deleted) { stats.added++; lessons.push(next); }
+      if (!old) { stats.added++; lessons.push(next); }
       else if (sameContent(old, next)) stats.kept++;
       else { stats.updated++; lessons.push(next); }
     }
   }
-  for (const old of previousLessons.values()) {
-    if (seen.has(old.id) || old.deleted) continue;
-    stats.removed++;
-    lessons.push({ ...old, deleted: true, updatedAt: now });
-  }
-  return { schedule, lessons, stats };
+  const removedLessonIds = [...previousLessons.keys()].filter(id => !seen.has(id));
+  stats.removed = removedLessonIds.length;
+  stats.newSubjects = newSubjects.length;
+  return { schedule, newSubjects, lessons, removedLessonIds, stats };
 }
 
 function sameContent(a: Lesson, b: Lesson) {

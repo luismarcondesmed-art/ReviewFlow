@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// ReviewFlow Firestore rules. Not deployed automatically: publish with
+//   npx firebase-tools deploy --only firestore:rules --project <id>
+// after comparing with the rules currently live in the Firebase console.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ReviewFlow 3.0: each account reads and writes only its own data.
+    match /users/{uid}/{collection}/{docId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function validWrite() {
+        let data = request.resource.data;
+        return collection in ['profile', 'subjects', 'schedules', 'lessons', 'topics', 'sessions', 'reviews', 'exams', 'decks', 'cards']
+          && docId.size() <= 300
+          && data.id == docId
+          && data.createdAt is int && data.updatedAt is int
+          && data.keys().size() <= 40;
+      }
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && validWrite();
+    }
+
+    // ReviewFlow 2.0 sync (shared sync key, one document per key). Kept so the current app keeps
+    // working until 3.0 replaces it; remove together with the 2.0 sync code.
+    match /artifacts/{appId}/public/data/users/{syncKey} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -201,11 +201,11 @@ export function parseSchedule(input: unknown): ScheduleParseResult {
   const endDate = r.date(data, 'endDate', '$');
   if (startDate && endDate && endDate < startDate) r.error('$.endDate', 'termina antes de começar.');
 
-  if (r.errors.length) return { ok: false, errors: r.errors, warnings: r.warnings };
+  if (r.errors.length || !title) return { ok: false, errors: r.errors, warnings: r.warnings };
   const schedule: StudySchedule = strip({
     format: SCHEDULE_FORMAT, version: SCHEDULE_VERSION,
     id: r.text(data, 'id', '$', { max: 120 }) || slug(title),
-    title: title!,
+    title,
     description: r.longText(data, 'description', '$'),
     source: r.text(data, 'source', '$'),
     track,

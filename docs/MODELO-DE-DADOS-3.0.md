@@ -1,30 +1,39 @@
 # Modelo de dados da 3.0
 
-Os tipos estão em `src/domain/entities.ts` e o banco em `src/data/studyDb.ts`. Este documento explica as decisões.
+Os tipos estão em `src/domain/entities.ts`. O acesso aos dados passa pela interface `StudyRepository` (`src/data/repository.ts`). Este documento explica as decisões.
 
-## Banco novo
+## Firestore como banco do app
 
-A 3.0 usa o banco IndexedDB `reviewflow3`, com uma store por entidade. O banco da 2.0 (`reviewflow`, um blob por chave em `services/localStore.ts`) fica intocado. Trazer dados da 2.0 é uma importação explícita e opcional (etapa 8), não uma migração automática. Por isso o modelo novo não precisa repetir o formato antigo de aulas nem os seus IDs.
+A 3.0 não tem banco local próprio nem código de sincronização. O Firestore, com cache offline persistente, faz esse papel:
 
-Se o navegador não tiver IndexedDB, `StudyDb.open` falha com erro em vez de abrir vazio.
+- **Offline:** as leituras vêm do aparelho e as gravações entram numa fila, enviada quando a conexão volta. A tela não espera o servidor: `put` devolve os registros na hora, e `synced` só informa quando o servidor confirmou.
+- **Tempo real:** `watch` avisa a tela a cada mudança, seja desta aba, de outra aba ou de outro aparelho.
+- **Conta:** um login anônimo é criado na primeira visita, que precisa de internet. Na etapa 8 ele pode virar login Google sem perder os dados.
+- **Caminho:** `users/{uid}/{coleção}/{id}`. As regras (`firebase/firestore.rules`) só deixam cada conta ler e gravar o próprio caminho.
 
-## Entidades
+`createMemoryRepository` implementa a mesma interface em memória e serve para os testes e para rodar o app sem as variáveis do Firebase.
 
-| Store | Entidade | Para quê | Índices |
-| --- | --- | --- | --- |
-| `profile` | Perfil (linha única, id `me`) | Trilha, data da prova, tempo por dia da semana, ajustes do FSRS, cronograma ativo | — |
-| `schedules` | Cronograma | Metadados e ordem dos blocos | `updatedAt` |
-| `lessons` | Aula | Uma aula do cronograma e o seu status (`pending`, `done`, `skipped`) | `scheduleId`, `date`, `updatedAt` |
-| `topics` | Tema | O que se revisa com repetição espaçada; nasce de uma ou mais aulas | `updatedAt` |
-| `sessions` | Sessão de estudo | Tempo realmente estudado; base da carga diária e das estatísticas | `date`, `updatedAt` |
-| `reviews` | Revisão | Um evento de revisão de tema ou cartão (nota 1–4 e, se houver, acertos/total) | `targetId`, `date`, `updatedAt` |
-| `decks` | Baralho | Conjunto de flashcards, opcionalmente ligado a um tema | `updatedAt` |
-| `cards` | Cartão | Frente e verso de um flashcard | `deckId`, `updatedAt` |
+A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada) não é tocada. A 3.0 não importa dados dela.
+
+## Coleções
+
+| Coleção | Entidade | Para quê |
+| --- | --- | --- |
+| `profile` | Perfil (documento único, id `me`) | Trilha, data da prova, minutos disponíveis por dia da semana, ajustes do FSRS, cronograma ativo |
+| `subjects` | Matéria | Disciplina compartilhada por cronogramas, temas e baralhos (nome, área, cor) |
+| `schedules` | Cronograma | Metadados e ordem dos blocos |
+| `lessons` | Aula | Uma aula do cronograma e o seu status (`pending`, `done`, `skipped`) |
+| `topics` | Tema | O que se revisa com repetição espaçada; nasce de uma ou mais aulas e guarda notas e um link |
+| `sessions` | Sessão de estudo | Tempo realmente estudado; base da carga diária e do Progresso |
+| `reviews` | Revisão | Um evento de revisão de tema ou cartão (nota 1–4 e, se houver, acertos/total) |
+| `exams` | Simulado | Resultado de prova ou bateria de questões |
+| `decks` | Baralho | Conjunto de flashcards |
+| `cards` | Cartão | Frente e verso de um flashcard |
 
 ## Regras comuns
 
-- **IDs estáveis.** Entidades criadas no app usam `crypto.randomUUID()`. Aulas importadas usam `${idDoCronograma}/${idDaAula}`. Assim, importar de novo o mesmo arquivo atualiza as aulas em vez de duplicá-las, e o progresso (status, data de conclusão) é mantido.
-- **Sincronização.** Toda linha tem `createdAt`, `updatedAt` e, quando excluída, `deleted: true`. Nada é apagado de verdade. `changedSince(store, t)` devolve o que mudou, exclusões incluídas, e é a base da sincronização por coleções (etapa 6).
+- **IDs estáveis.** Registros criados no app usam `crypto.randomUUID()`. Aulas importadas usam `{idDoCronograma}~{idDaAula}` (o Firestore não aceita `/` em IDs). Matérias usam o nome normalizado (`Cálculo I` → `calculo-i`), então dois cronogramas que citam a mesma disciplina apontam para a mesma Matéria.
+- **Reimportação.** Importar de novo o mesmo cronograma atualiza as aulas alteradas, não regrava as iguais, mantém o progresso (status e data de conclusão) e apaga as aulas que saíram do arquivo. O resultado informa quantas foram adicionadas, atualizadas, removidas e mantidas.
+- **Exclusão de verdade.** O Firestore propaga exclusões entre aparelhos, então não há marca `deleted` como na 2.0.
 - **FSRS.** Temas e cartões guardam o estado de memória (`memory`, modelo `fsrs-7`), mas a fonte da verdade são as revisões: o estado sempre pode ser recalculado repetindo-as em ordem.
-- **Reimportação.** Aulas que saíram do arquivo viram exclusão lógica; aulas alteradas são atualizadas; aulas iguais não são regravadas. O resultado informa quantas foram adicionadas, atualizadas, removidas e mantidas.
-- **Migrações.** `STUDY_DB_VERSION` começa em 1. Mudanças de formato sobem a versão e ganham um passo em `onupgradeneeded`, com teste.
+- **Formato.** Mudanças em uma entidade devem continuar lendo documentos antigos (campos novos opcionais). Se isso não bastar, a mudança vem com um passo de migração e teste.
