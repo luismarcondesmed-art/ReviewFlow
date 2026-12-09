@@ -36,7 +36,7 @@ O motor usa `ts-fsrs` 5.4.2 (FSRS-6, 21 parâmetros), sem cobrança por API. Pas
 
 ## Dados e sincronização
 
-Dados ficam salvos no navegador. Exporte backups regularmente em Ajustes → Dados. O backup inclui temas, revisões, simulados, configurações, progresso e notas. Trocas de chave e importações preservam cópias locais anteriores.
+Dados de estudo (temas, simulados, configurações, progresso, notas, base de sincronização e cópias de segurança) ficam no IndexedDB do navegador; preferências pequenas da interface e o controle de sincronização continuam no localStorage. Na primeira abertura desta versão, os dados antigos do localStorage são copiados para o IndexedDB numa única transação, conferidos e só então removidos do localStorage. Abas abertas trocam alterações via BroadcastChannel. O app pede armazenamento persistente ao navegador (concessão a critério do navegador). Exporte backups regularmente em Ajustes → Dados. O backup inclui temas, revisões, simulados, configurações, progresso e notas. Trocas de chave e importações preservam cópias locais anteriores.
 
 Se configurado, o Firebase sincroniza na abertura, reconexão, solicitação manual e após 30 segundos sem edições. Não há categorias administrativas concedidas por variáveis públicas. A chave de sincronização é um segredo compartilhado: use o gerador de chave segura e mantenha a chave privada. É necessário auditar as regras reais do Firestore antes de disponibilizar sincronização publicamente. Este repositório não implanta regras nem cria autorização de servidor.
 

@@ -10,3 +10,7 @@ playwright-report/
 test-results/
 
 release/
+
+# Claude Code: worktrees e configuracoes locais
+.claude/worktrees/
+.claude/settings.local.json
