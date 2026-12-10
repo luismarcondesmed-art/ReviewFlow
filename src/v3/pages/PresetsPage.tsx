@@ -88,25 +88,43 @@ function AddPresetSheet({ preset, onClose }: { preset: Preset | null; onClose: (
   );
 }
 
-export function PresetsPage() {
-  const schedules = useCollection('schedules');
+/** Copyable prompt for an external AI, opened on demand from Cronograma (never shown on a page by default). */
+export function AiPromptSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
-  const [chosen, setChosen] = useState<Preset | null>(null);
-  const added = new Set(schedules?.map(s => s.id));
 
   async function copyPrompt() {
     try {
       await navigator.clipboard.writeText(AI_PROMPT);
       toast({ message: 'Prompt copiado. Cole no ChatGPT ou no Claude junto com o material.' });
     } catch {
-      toast({ message: 'Não foi possível copiar. Selecione o texto e copie à mão.' });
+      toast({ message: 'Não foi possível copiar. Abra o prompt e copie à mão.' });
     }
   }
 
   return (
+    <Sheet open={open} title="Gerar com IA" onClose={onClose}>
+      <p className="rf-muted">
+        Copie o prompt e cole no ChatGPT, Claude ou Gemini junto com prints, o PDF do edital ou a lista de aulas.
+        Depois importe aqui o JSON que ele devolver.
+      </p>
+      <Button variant="primary" icon="sparkles" onClick={() => void copyPrompt()}>Copiar prompt</Button>
+      <details className="rf-disclosure">
+        <summary>Ver o prompt</summary>
+        <pre className="rf-prompt">{AI_PROMPT}</pre>
+      </details>
+    </Sheet>
+  );
+}
+
+export function PresetsPage() {
+  const schedules = useCollection('schedules');
+  const [chosen, setChosen] = useState<Preset | null>(null);
+  const added = new Set(schedules?.map(s => s.id));
+
+  return (
     <div className="rf-page">
       <Link to="/cronograma" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Cronograma</Link>
-      <LargeTitle title="Adicionar" eyebrow="Cronogramas prontos e IA" />
+      <LargeTitle title="Cronogramas prontos" eyebrow="Adicionar" />
 
       <InsetGroup id="prontos-title" title="Prontos">
         {PRESETS.map(p => (
@@ -121,13 +139,6 @@ export function PresetsPage() {
             </button>
           </li>
         ))}
-      </InsetGroup>
-
-      <InsetGroup id="ia-title" title="Gerar com IA" footer="Cole o prompt no ChatGPT, Claude ou Gemini com prints, PDF do edital ou a lista de aulas. Depois importe o JSON que ele devolver.">
-        <li className="rf-cell rf-cell-column">
-          <pre className="rf-prompt">{AI_PROMPT}</pre>
-          <Button variant="primary" icon="sparkles" onClick={() => void copyPrompt()}>Copiar prompt</Button>
-        </li>
       </InsetGroup>
 
       <AddPresetSheet key={chosen?.code ?? 'none'} preset={chosen} onClose={() => setChosen(null)} />

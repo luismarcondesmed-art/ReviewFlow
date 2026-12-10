@@ -117,7 +117,7 @@ export function InsetGroup({ title, footer, children, trailing, id }: { title?: 
 
 /* ── Swipe actions (touch); the same actions stay reachable by buttons ──── */
 
-export interface SwipeAction { label: string; icon: IconName; tone: 'accent' | 'warn' | 'ok'; run: () => void }
+export interface SwipeAction { label: string; icon: IconName; tone: 'accent' | 'warn' | 'ok' | 'danger'; run: () => void }
 
 const SWIPE_TRIGGER = 88;
 
