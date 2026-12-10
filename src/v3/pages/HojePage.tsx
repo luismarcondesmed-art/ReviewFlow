@@ -27,7 +27,7 @@ function greeting() {
   return h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
-const shortDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace('.', '');
+const shortDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace(/[.,]/g, '');
 
 export function LessonRow({ lesson, subject, showDate }: { lesson: Lesson; subject?: Subject; showDate?: boolean }) {
   const actions = useLessonActions();
@@ -95,7 +95,12 @@ export function HojePage() {
   const dueTopics = topics?.filter(t => t.memory && t.memory.dueAt <= today).length ?? 0;
   const reviewsToday = reviews?.filter(r => r.date === today).length ?? 0;
   const load = lessons ? upcomingLoad(lessons, today) : [];
-  const maxLoad = Math.max(60, ...load.map(d => Math.max(d.planned, availableOn(d.date, profile))));
+  // Without durations (ready-made schedules have none) the chart counts lessons instead of minutes.
+  const byCount = load.every(d => d.planned === 0) && load.some(d => d.count > 0);
+  const loadValue = (d: (typeof load)[number]) => (byCount ? d.count : d.planned);
+  const maxLoad = byCount
+    ? Math.max(1, ...load.map(d => d.count))
+    : Math.max(60, ...load.map(d => Math.max(d.planned, availableOn(d.date, profile))));
   const exam = exams && exams.length ? latestExam(exams) : undefined;
   const lessonsDone = todays?.filter(l => l.status === 'done').length ?? 0;
 
@@ -193,7 +198,7 @@ export function HojePage() {
           )}
         </Widget>
 
-        <section className="rf-widget rf-span-2" aria-labelledby="carga-title">
+        <section className="rf-widget rf-span-4" aria-labelledby="carga-title">
           <span className="rf-widget-title" id="carga-title">
             <Icon name="chart" size={15} /> Próximos 7 dias
             <Help title="carga dos próximos dias">
@@ -204,12 +209,12 @@ export function HojePage() {
           <div className="rf-load-chart">
             {load.map(d => {
               const cap = availableOn(d.date, profile);
-              const over = d.planned > cap;
+              const over = !byCount && d.planned > cap;
               return (
                 <div key={d.date} className="rf-load-day" data-over={over} data-today={d.date === today}>
-                  <div className="rf-load-col" title={`${formatMinutes(d.planned)} de ${formatMinutes(cap)}`}>
-                    <i className="rf-load-cap" style={{ insetBlockEnd: `${(cap / maxLoad) * 100}%` }} />
-                    <span style={{ blockSize: `${(d.planned / maxLoad) * 100}%` }} />
+                  <div className="rf-load-col" title={byCount ? `${d.count} aula(s)` : `${formatMinutes(d.planned)} de ${formatMinutes(cap)}`}>
+                    {!byCount && <i className="rf-load-cap" style={{ insetBlockEnd: `${(cap / maxLoad) * 100}%` }} />}
+                    <span style={{ blockSize: `${(loadValue(d) / maxLoad) * 100}%` }} />
                   </div>
                   <small>{d.date === today ? 'hoje' : shortDate(d.date).split(' ')[0]}</small>
                 </div>

@@ -91,6 +91,7 @@ textarea { font-family: var(--font-mono); font-size: var(--text-sm); }
   .rf-search-button { width: var(--touch); height: var(--touch); }
   .rf-navbar { height: 4rem; }
   .rf-navbar-title { display: none; }
+  .rf-navbar-trailing { grid-column: 3; }
   .rf-main { max-width: 64rem; padding-inline: var(--s6); padding-bottom: var(--s7); }
 }
 
@@ -364,10 +365,11 @@ textarea { font-family: var(--font-mono); font-size: var(--text-sm); }
 .rf-load-day small { font-size: .65rem; font-weight: 600; color: var(--ink-2); text-transform: capitalize; }
 .rf-load-day[data-today='true'] small { color: var(--accent); }
 
-.rf-heatmap { display: flex; gap: 3px; overflow-x: auto; padding-block: var(--s2); }
+.rf-heatmap { display: grid; grid-template-columns: .85rem repeat(18, minmax(0, 1fr)); gap: 4px; padding-block: var(--s2); }
 .rf-heatmap-days, .rf-heatmap-col { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; }
-.rf-heatmap-days span { font-size: .55rem; color: var(--ink-2); line-height: .85rem; width: .85rem; }
-.rf-heatmap-col span, .rf-heatmap-legend span { width: .85rem; height: .85rem; border-radius: 3px; background: var(--surface-2); }
+.rf-heatmap-days span { font-size: .55rem; color: var(--ink-2); display: grid; align-items: center; }
+.rf-heatmap-col span { aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); }
+.rf-heatmap-legend span { width: .85rem; height: .85rem; border-radius: 3px; background: var(--surface-2); }
 .rf-heatmap-col span[data-level='-1'] { background: transparent; }
 [data-level='1'] { background: color-mix(in srgb, var(--ok) 30%, var(--surface-2)) !important; }
 [data-level='2'] { background: color-mix(in srgb, var(--ok) 55%, var(--surface-2)) !important; }

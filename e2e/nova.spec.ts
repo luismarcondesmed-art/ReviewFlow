@@ -98,3 +98,16 @@ test('help buttons explain a concept without leaving the page', async ({ page })
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'retenção desejada' })).toBeHidden();
 });
+
+test('adds a ready-made schedule and shows its lessons on Hoje', async ({ page }) => {
+  await page.goto('/nova/cronograma');
+  await page.getByRole('button', { name: /Usar um pronto/ }).click();
+  await page.getByRole('button', { name: /Concurso FAFIPA/ }).click();
+  await page.getByRole('button', { name: 'Adicionar cronograma' }).click();
+  await expect(page).toHaveURL(/\/nova\/cronograma\/preset-fafipa$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Concurso FAFIPA — Médico' })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Hoje' }).click();
+  await expect(page.getByRole('heading', { name: 'Aulas do dia' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Interpretação de Texto/ }).first()).toBeVisible();
+});

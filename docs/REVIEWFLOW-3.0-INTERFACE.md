@@ -55,8 +55,8 @@ Celular                          Computador (≥ 1024 px)
 └──────────────────────┘         └─────────┴──────────────────────────┘
 ```
 
-- **Celular:** barra inferior com 4 ícones + rótulos; botão flutuante **+** contextual (Hoje: registrar estudo; Cronograma: nova aula; Revisar: novo cartão).
-- **Computador:** barra lateral fixa; conteúdo em até duas colunas (lista + detalhe).
+- **Celular:** barra de abas flutuante e translúcida embaixo (4 ícones + rótulos) com o botão de busca ao lado; Ajustes no canto superior direito.
+- **Computador:** a mesma barra de abas, no topo e ao centro (como no iPad). Sem barra lateral (decisão de 10/12/2026).
 - **Paleta de comandos (Ctrl/⌘ K):** buscar qualquer aula, tema ou cartão; ações rápidas ("Começar revisão", "Importar cronograma", "Tema escuro").
 - **Atalhos:** `G H/C/R/P` para trocar de aba, `Espaço` começa/pausa o timer, `1–4` avaliam na revisão, `?` mostra os atalhos.
 - **Endereços reais:** cada aula, tema e baralho tem URL própria (dá para favoritar e o voltar funciona).

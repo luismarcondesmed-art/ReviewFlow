@@ -50,7 +50,7 @@ function LessonSheet({ lessonId, onClose }: { lessonId: string | null; onClose: 
           </ul>
           {lesson.notes && <p className="rf-detail-notes">{lesson.notes}</p>}
           <div className="rf-detail-actions">
-            <Button variant={done ? 'secondary' : 'primary'} icon={done ? 'undo' : 'check'} onClick={() => actions.toggle(lesson)}>
+            <Button variant={done ? 'secondary' : 'primary'} icon={done ? 'undo' : 'check'} onClick={() => { actions.toggle(lesson); if (!done) onClose(); }}>
               {done ? 'Reabrir' : 'Concluir'}
             </Button>
             {!done && <Button icon="forward" onClick={() => { actions.postpone(lesson); onClose(); }}>Adiar um dia</Button>}
