@@ -4,8 +4,31 @@
     {
       "name": "reviewflow-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "3000", "--strictPort"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3000",
+        "--strictPort"
+      ],
       "port": 3000
+    },
+    {
+      "name": "reviewflow-nova-local",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3010",
+        "--strictPort"
+      ],
+      "env": {
+        "VITE_RF3_LOCAL": "true"
+      },
+      "port": 3010
     }
   ]
 }

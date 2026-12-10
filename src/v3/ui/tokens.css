@@ -1,0 +1,97 @@
+/* ReviewFlow 3.0 design tokens. Paper, ink and one accent; the font and accent are chosen in Ajustes
+   (data-font / data-accent on <html>, see appearance.ts). Only the latin subset is shipped, and each
+   face is downloaded only if the page uses it. */
+
+@font-face {
+  font-family: 'Literata'; font-style: normal; font-weight: 200 900; font-display: swap;
+  src: url('@fontsource-variable/literata/files/literata-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Newsreader'; font-style: normal; font-weight: 200 800; font-display: swap;
+  src: url('@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Source Serif'; font-style: normal; font-weight: 200 900; font-display: swap;
+  src: url('@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter Variable'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Type */
+  --font-serif: 'Literata', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', Menlo, monospace;
+  --text-base: 1rem;
+  --text-xs: calc(var(--text-base) * .75);
+  --text-sm: calc(var(--text-base) * .875);
+  --text-lg: calc(var(--text-base) * 1.125);
+  --text-xl: calc(var(--text-base) * 1.375);
+  --text-2xl: calc(var(--text-base) * 1.875);
+  --text-3xl: calc(var(--text-base) * 2.5);
+
+  /* Space (4 px grid), shape, depth */
+  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
+  --radius-sm: .375rem; --radius: .75rem; --radius-lg: 1.25rem; --radius-full: 999px;
+  --shadow-1: 0 1px 2px light-dark(rgb(40 30 10 / .06), rgb(0 0 0 / .4));
+  --shadow-2: 0 6px 24px -8px light-dark(rgb(40 30 10 / .18), rgb(0 0 0 / .6));
+  --touch: 2.75rem; /* 44 px minimum target */
+
+  /* Motion */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --fast: 120ms; --medium: 220ms; --slow: 360ms;
+
+  /* Surfaces and ink */
+  --bg: light-dark(#f7f5f0, #131312);
+  --surface: light-dark(#fffdf8, #1c1c1a);
+  --surface-2: light-dark(#efece4, #252522);
+  --ink: light-dark(#1d1b17, #ecebe6);
+  --ink-2: light-dark(#5e5a50, #a8a59c);
+  --ink-3: light-dark(#8b867a, #77746c);
+  --line: light-dark(#e2ddd1, #2e2e2a);
+  --danger: light-dark(#a3261f, #ff8f87);
+  --warn: light-dark(#8a5a00, #f2c26b);
+  --ok: light-dark(#2e6b3f, #8fd3a2);
+
+  /* Accent (petróleo by default) */
+  --accent: light-dark(#2f5d50, #8cc7b4);
+  --accent-ink: light-dark(#fffdf8, #10201b);
+  --accent-soft: light-dark(#e1ebe6, #1d2f29);
+
+  /* Subject colours: soft, legible in both themes. */
+  --subject-1: light-dark(#3f6fb5, #8db3ec);
+  --subject-2: light-dark(#a0522d, #e8a37c);
+  --subject-3: light-dark(#5b7f2a, #b2d67e);
+  --subject-4: light-dark(#8a3f8f, #d9a0de);
+  --subject-5: light-dark(#b0761b, #ecc072);
+  --subject-6: light-dark(#2a7f86, #86d0d6);
+  --subject-7: light-dark(#a33a55, #ec98ad);
+  --subject-8: light-dark(#5a5f6b, #b5bac6);
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+:root[data-font='newsreader'] { --font-serif: 'Newsreader', Georgia, serif; }
+:root[data-font='source-serif'] { --font-serif: 'Source Serif', Georgia, serif; }
+
+:root[data-accent='tinta'] {
+  --accent: light-dark(#28497a, #9dbbec);
+  --accent-ink: light-dark(#fffdf8, #0f1a2c);
+  --accent-soft: light-dark(#e2e8f2, #1b2536);
+}
+:root[data-accent='vinho'] {
+  --accent: light-dark(#7a2a3a, #e7a0ae);
+  --accent-ink: light-dark(#fffdf8, #2a0f15);
+  --accent-soft: light-dark(#f1e3e5, #331c21);
+}
+
+:root[data-text-size='large'] { font-size: 112.5%; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --fast: 0ms; --medium: 0ms; --slow: 0ms; }
+}
