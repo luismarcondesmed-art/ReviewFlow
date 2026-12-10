@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { Shell } from './Shell';
-import { CronogramaPage } from './pages/CronogramaPage';
+import { CronogramaDetailPage, CronogramaPage } from './pages/CronogramaPage';
+import { PresetsPage } from './pages/PresetsPage';
 import { HojePage } from './pages/HojePage';
 import { AjustesPage, ProgressoPage, RevisarPage } from './pages/placeholders';
 import { VisualPage } from './pages/VisualPage';
@@ -16,6 +17,8 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/hoje" replace /> },
       { path: 'hoje', element: <HojePage /> },
       { path: 'cronograma', element: <CronogramaPage /> },
+      { path: 'cronograma/prontos', element: <PresetsPage /> },
+      { path: 'cronograma/:scheduleId', element: <CronogramaDetailPage /> },
       { path: 'revisar', element: <RevisarPage /> },
       { path: 'progresso', element: <ProgressoPage /> },
       { path: 'ajustes', element: <AjustesPage /> },

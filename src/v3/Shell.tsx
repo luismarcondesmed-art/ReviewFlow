@@ -1,6 +1,9 @@
-import { Link, NavLink, Outlet } from 'react-router';
+import { useState } from 'react';
+import { NavLink, Outlet } from 'react-router';
 import { useRepository } from './data/RepositoryProvider';
+import { OverlayProvider, useOverlays } from './overlays';
 import { TABS } from './tabs';
+import { NavTitleProvider } from './ui/apple';
 import { Icon } from './ui/Icon';
 import { useOnline } from './ui/useOnline';
 
@@ -14,53 +17,59 @@ function StorageStatus() {
       </span>
     );
   }
-  return online
-    ? <span className="rf-status" title="Tudo salvo e sincronizado"><Icon name="cloud" size={16} /><span className="rf-sr">Sincronizado</span></span>
-    : <span className="rf-status" data-state="offline" title="Sem internet: suas alterações ficam no aparelho e sincronizam depois"><Icon name="cloudOff" size={16} /> Offline</span>;
+  return online ? null : (
+    <span className="rf-status" data-state="offline" title="Sem internet: suas alterações ficam no aparelho e sincronizam depois">
+      <Icon name="cloudOff" size={14} /> Offline
+    </span>
+  );
 }
 
-const Wordmark = () => <Link to="/hoje" className="rf-wordmark">ReviewFlow<small>3.0</small></Link>;
+function SearchButton() {
+  const { openSearch } = useOverlays();
+  return (
+    <button type="button" className="rf-glass-circle rf-search-button" aria-label="Buscar" title="Buscar (Ctrl K)" onClick={openSearch}>
+      <Icon name="search" />
+    </button>
+  );
+}
 
+/**
+ * iOS-style chrome: a translucent navigation bar whose small title appears once the page's large
+ * title scrolls away, and a floating glass tab bar (bottom on phones, top centre on wide screens,
+ * like iPadOS). There is no sidebar, so content gets the full width.
+ */
 export function Shell() {
+  const [compactTitle, setCompactTitle] = useState<string | null>(null);
   return (
-    <div className="rf-shell">
-      <header className="rf-topbar">
-        <Wordmark />
-        <span className="rf-spacer" />
-        <StorageStatus />
-        <NavLink to="/ajustes" className="rf-icon-btn" aria-label="Ajustes" viewTransition><Icon name="settings" /></NavLink>
-      </header>
+    <NavTitleProvider value={setCompactTitle}>
+      <OverlayProvider>
+        <div className="rf-shell">
+          <header className="rf-navbar" data-compact={compactTitle !== null}>
+            <span className="rf-navbar-brand">ReviewFlow</span>
+            <span className="rf-navbar-title" aria-hidden="true">{compactTitle}</span>
+            <span className="rf-navbar-trailing">
+              <StorageStatus />
+              <NavLink to="/ajustes" className="rf-glass-circle" aria-label="Ajustes" viewTransition><Icon name="settings" /></NavLink>
+            </span>
+          </header>
 
-      <aside className="rf-sidebar">
-        <Wordmark />
-        <SectionNav />
-        <span className="rf-spacer" />
-        <StorageStatus />
-        <NavLink to="/ajustes" className="rf-sidebar-link" viewTransition><Icon name="settings" /> Ajustes</NavLink>
-      </aside>
+          <main className="rf-main">
+            <Outlet />
+          </main>
 
-      <main className="rf-main">
-        <Outlet />
-      </main>
-      <MobileNav />
-    </div>
+          <div className="rf-tabbar-dock">
+            <nav className="rf-tabbar" aria-label="Seções">
+              {TABS.map(tab => (
+                <NavLink key={tab.path} to={`/${tab.path}`} viewTransition>
+                  <Icon name={tab.icon} size={22} />
+                  <span>{tab.label}</span>
+                </NavLink>
+              ))}
+            </nav>
+            <SearchButton />
+          </div>
+        </div>
+      </OverlayProvider>
+    </NavTitleProvider>
   );
-}
-
-// One nav landmark: the sidebar copy on desktop, the bottom bar on phones (the other is display: none).
-function SectionNav() {
-  return (
-    <nav className="rf-nav" aria-label="Seções">
-      {TABS.map(tab => (
-        <NavLink key={tab.path} to={`/${tab.path}`} viewTransition>
-          <span className="rf-nav-pill"><Icon name={tab.icon} /></span>
-          {tab.label}
-        </NavLink>
-      ))}
-    </nav>
-  );
-}
-
-function MobileNav() {
-  return <div className="rf-mobile-nav"><SectionNav /></div>;
 }

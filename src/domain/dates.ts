@@ -7,3 +7,13 @@ export function localDate(at: Date = new Date()): LocalDate {
   const d = String(at.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+/** Calendar arithmetic on local dates (noon avoids daylight-saving edges). */
+export function addDays(date: LocalDate, days: number): LocalDate {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+}
+
+/** Sunday-based weekday of a local date (0 = Sunday). */
+export const weekday = (date: LocalDate) => new Date(`${date}T12:00:00`).getDay();

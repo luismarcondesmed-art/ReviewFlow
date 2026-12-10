@@ -74,7 +74,7 @@ test('marks today\'s lesson as done', async ({ page }) => {
   // Completing shows an undo toast.
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(lesson).not.toBeChecked();
-  await expect(page.getByText('Próximo')).toBeVisible();
+  await expect(page.getByText('Próximo', { exact: true })).toBeVisible();
 });
 
 test('appearance choices apply at once and survive a reload', async ({ page }) => {

@@ -1,25 +1,30 @@
 import { type FormEvent, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { importSchedule } from '../../data/repository';
+import type { Lesson, Subject } from '../../domain/entities';
 import { formatScheduleIssues, parseSchedule } from '../../domain/schedule/validate';
 import { useCollection } from '../data/useCollection';
 import { useRepository } from '../data/RepositoryProvider';
-import { Button, Card, EmptyState, Help, Sheet, Skeleton } from '../ui/components';
+import { useToday } from '../data/useToday';
+import { InsetGroup, LargeTitle, ProgressRing } from '../ui/apple';
+import { Button, EmptyState, Help, Segmented, Sheet, Skeleton } from '../ui/components';
 import { Icon } from '../ui/Icon';
+import { LessonRow } from './HojePage';
 
 type Result = { title: string; summary: string; warnings: string[] };
 
 export function CronogramaPage() {
   const schedules = useCollection('schedules');
   const lessons = useCollection('lessons');
+  const navigate = useNavigate();
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
   return (
     <div className="rf-page">
-      <header className="rf-page-head">
-        <h1>Cronograma</h1>
-        <p className="rf-muted">Seus planos de estudo, aula por aula.</p>
-      </header>
+      <LargeTitle title="Cronograma" eyebrow="Seus planos de estudo" trailing={
+        <button type="button" className="rf-glass-circle rf-accent-circle" aria-label="Importar cronograma" onClick={() => setImporting(true)}><Icon name="plus" /></button>
+      } />
 
       {result && (
         <div role="status" className="rf-alert rf-alert-ok">
@@ -28,43 +33,48 @@ export function CronogramaPage() {
         </div>
       )}
 
-      <section className="rf-section" aria-labelledby="meus-title">
-        <h2 id="meus-title">Seus cronogramas</h2>
-        {schedules === undefined ? <Skeleton lines={2} /> : schedules.length === 0 ? (
-          <EmptyState icon="calendar" title="Nenhum cronograma ainda">
-            Comece por um pronto, importe um arquivo ou gere um com IA.
-          </EmptyState>
-        ) : (
-          <ul className="rf-rows" aria-label="Cronogramas">
-            {schedules.map(s => {
-              const own = lessons?.filter(l => l.scheduleId === s.id);
-              const done = own?.filter(l => l.status === 'done').length ?? 0;
-              const total = own?.length ?? 0;
-              return (
-                <li key={s.id}>
-                  <Card as="article" className="rf-schedule">
-                    <p className="rf-schedule-title">{s.title}</p>
-                    <p className="rf-row-side">{own ? `${total} aulas · ${done} concluída(s)` : '…'}</p>
-                    <div className="rf-progress" aria-hidden="true"><span style={{ inlineSize: `${total ? (done / total) * 100 : 0}%` }} /></div>
-                  </Card>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      {schedules === undefined ? <Skeleton lines={2} /> : schedules.length === 0 ? (
+        <EmptyState icon="calendar" title="Nenhum cronograma ainda">
+          Comece por um pronto, importe um arquivo ou gere um com IA.
+        </EmptyState>
+      ) : (
+        <InsetGroup id="meus-title" title="Seus cronogramas">
+          {schedules.map(s => {
+            const own = lessons?.filter(l => l.scheduleId === s.id) ?? [];
+            const done = own.filter(l => l.status === 'done').length;
+            return (
+              <li key={s.id}>
+                <Link to={`/cronograma/${encodeURIComponent(s.id)}`} className="rf-cell rf-cell-button rf-schedule-cell" viewTransition>
+                  <ProgressRing value={own.length ? done / own.length : 0} label="Concluído" />
+                  <span className="rf-cell-stack">
+                    <span className="rf-cell-title">{s.title}</span>
+                    <small>{own.length} aulas · {done} concluída(s)</small>
+                  </span>
+                  <Icon name="chevronRight" size={16} />
+                </Link>
+              </li>
+            );
+          })}
+        </InsetGroup>
+      )}
+      <ul className="rf-sr" aria-label="Cronogramas">
+        {schedules?.map(s => <li key={s.id}>{s.title} · {lessons?.filter(l => l.scheduleId === s.id).length ?? 0} aulas</li>)}
+      </ul>
 
       <section className="rf-section" aria-labelledby="adicionar-title">
-        <h2 id="adicionar-title">Adicionar cronograma</h2>
+        <h2 id="adicionar-title" className="rf-section-title">Adicionar cronograma</h2>
         <div className="rf-options">
-          <button type="button" className="rf-option" disabled>
-            <Icon name="book" /><strong>Usar um pronto</strong><span>Modelos de cursos conhecidos. Em breve.</span>
-          </button>
           <button type="button" className="rf-option" onClick={() => setImporting(true)}>
-            <Icon name="upload" /><strong>Importar arquivo ou JSON</strong><span>De um arquivo .json ou colando o texto.</span>
+            <span className="rf-option-icon" style={{ background: 'var(--subject-1)' }}><Icon name="upload" /></span>
+            <strong>Importar arquivo ou JSON</strong><span>De um arquivo .json ou colando o texto.</span>
           </button>
-          <button type="button" className="rf-option" disabled>
-            <Icon name="palette" /><strong>Gerar com IA</strong><span>Transforme prints e PDFs em cronograma. Em breve.</span>
+          <button type="button" className="rf-option" onClick={() => navigate('/cronograma/prontos')}>
+            <span className="rf-option-icon" style={{ background: 'var(--subject-2)' }}><Icon name="book" /></span>
+            <strong>Usar um pronto</strong><span>FAFIPA, Medcof, Estratégia e MedReview.</span>
+          </button>
+          <button type="button" className="rf-option" onClick={() => navigate('/cronograma/prontos')}>
+            <span className="rf-option-icon" style={{ background: 'var(--subject-4)' }}><Icon name="sparkles" /></span>
+            <strong>Gerar com IA</strong><span>Prints e PDFs viram cronograma.</span>
           </button>
         </div>
       </section>
@@ -74,6 +84,62 @@ export function CronogramaPage() {
         onClose={() => setImporting(false)}
         onImported={r => { setResult(r); setImporting(false); }}
       />
+    </div>
+  );
+}
+
+type LessonFilter = 'pending' | 'all' | 'done';
+const FILTERS: { id: LessonFilter; label: string }[] = [{ id: 'pending', label: 'Pendentes' }, { id: 'all', label: 'Todas' }, { id: 'done', label: 'Concluídas' }];
+
+export function CronogramaDetailPage() {
+  const { scheduleId = '' } = useParams();
+  const schedules = useCollection('schedules');
+  const lessons = useCollection('lessons', { field: 'scheduleId', equals: scheduleId });
+  const subjects = useCollection('subjects');
+  const today = useToday();
+  const [filter, setFilter] = useState<LessonFilter>('pending');
+  const schedule = schedules?.find(s => s.id === scheduleId);
+  const subjectById = new Map<string, Subject>(subjects?.map(s => [s.id, s]));
+
+  if (schedules !== undefined && !schedule) {
+    return <EmptyState icon="calendar" title="Cronograma não encontrado" action={<Link className="rf-btn rf-btn-secondary" to="/cronograma">Voltar</Link>} />;
+  }
+  const all = lessons ?? [];
+  const done = all.filter(l => l.status === 'done').length;
+  const visible = (l: Lesson) => filter === 'all' || (filter === 'done' ? l.status === 'done' : l.status !== 'done');
+  const byBlock = new Map<string, Lesson[]>();
+  for (const l of [...all].sort((a, b) => a.order - b.order)) {
+    if (!visible(l)) continue;
+    byBlock.set(l.blockId, [...(byBlock.get(l.blockId) ?? []), l]);
+  }
+  const nextBlock = schedule?.blocks.find(b => all.some(l => l.blockId === b.id && l.status !== 'done'));
+
+  return (
+    <div className="rf-page">
+      <Link to="/cronograma" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Cronograma</Link>
+      <LargeTitle title={schedule?.title ?? '…'} eyebrow={schedule?.source}>
+        <div className="rf-detail-summary">
+          <ProgressRing value={all.length ? done / all.length : 0} size={56} label="Concluído" />
+          <p><strong className="rf-num">{done}</strong> de <span className="rf-num">{all.length}</span> aulas concluídas{nextBlock ? <> · agora em <strong>{nextBlock.title}</strong></> : null}</p>
+        </div>
+      </LargeTitle>
+      <Segmented label="Mostrar" value={filter} options={FILTERS} onChange={setFilter} />
+      {lessons === undefined ? <Skeleton /> : byBlock.size === 0 ? (
+        <EmptyState icon="check" title={filter === 'pending' ? 'Tudo concluído' : 'Nenhuma aula aqui'} />
+      ) : (
+        schedule?.blocks.filter(b => byBlock.has(b.id)).map(b => {
+          const list = byBlock.get(b.id) ?? [];
+          const blockAll = all.filter(l => l.blockId === b.id);
+          return (
+            <InsetGroup
+              key={b.id} id={`bloco-${b.id}`} title={b.title || 'Sem bloco'}
+              trailing={<span className="rf-count">{blockAll.filter(l => l.status === 'done').length}/{blockAll.length}</span>}
+            >
+              {list.map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} showDate={l.date !== today} />)}
+            </InsetGroup>
+          );
+        })
+      )}
     </div>
   );
 }
