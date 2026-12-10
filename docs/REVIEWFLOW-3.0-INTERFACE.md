@@ -38,7 +38,7 @@ Cronograma e Revisar são lugares para organizar, não para ficar. O app precisa
 
 Fontes servidas pelo próprio app (sem Google Fonts em tempo de execução), em subconjunto latino, com `font-display: swap`.
 
-Tecnologia do visual: **Tailwind 4** com os tokens acima como variáveis CSS (`@theme`). Componentes acessíveis prontos e sem estilo (Base UI ou Radix) para menus, diálogos, popovers e abas. `<dialog>`, Popover API e View Transitions nativos sempre que bastarem. Sem framer-motion.
+Tecnologia do visual: CSS próprio com os tokens acima como variáveis CSS (`src/v3/ui/tokens.css`). O Tailwind 4 ficou para depois: não convive com o Tailwind 3 da 2.0 no mesmo build. Componentes próprios em `src/v3/ui/`; Base UI ou Radix só se um componente complexo pedir (menus, combobox). `<dialog>`, Popover API e View Transitions nativos sempre que bastarem. Sem framer-motion.
 
 ## 4. Estrutura e navegação
 

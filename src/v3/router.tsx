@@ -3,6 +3,7 @@ import { Shell } from './Shell';
 import { CronogramaPage } from './pages/CronogramaPage';
 import { HojePage } from './pages/HojePage';
 import { AjustesPage, ProgressoPage, RevisarPage } from './pages/placeholders';
+import { VisualPage } from './pages/VisualPage';
 
 export const BASENAME = '/nova';
 
@@ -18,6 +19,7 @@ export const router = createBrowserRouter([
       { path: 'revisar', element: <RevisarPage /> },
       { path: 'progresso', element: <ProgressoPage /> },
       { path: 'ajustes', element: <AjustesPage /> },
+      { path: 'visual', element: <VisualPage /> },
       { path: '*', element: <Navigate to="/hoje" replace /> },
     ],
   },
