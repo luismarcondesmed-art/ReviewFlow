@@ -184,7 +184,7 @@ export function HojePage() {
           <p className="rf-widget-caption">de {formatMinutes(weekGoal)} planejados</p>
         </Widget>
 
-        <Widget title="Simulado" icon="trophy" tint="var(--subject-4)" onClick={() => navigate('/progresso')} label={exam ? `Último simulado: ${examScore(exam)}%` : 'Simulados'}>
+        <Widget title="Simulado" icon="trophy" tint="var(--subject-4)" onClick={() => navigate('/simulados')} label={exam ? `Último simulado: ${examScore(exam)}%` : 'Simulados'}>
           {exam ? (
             <>
               <p className="rf-widget-number rf-num">{examScore(exam)}<small>%</small></p>

@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
 import { newId, type Profile, type Subject, type WeeklyMinutes } from '../../domain/entities';
 import { useCollection } from '../data/useCollection';
@@ -12,6 +12,7 @@ import { ACCENTS, FONTS, setAppearance, TEXT_SIZES, THEMES, useAppearance } from
 import { Button, EmptyState, formatMinutes, Help, Segmented, Sheet, SubjectChip } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
+import { ExamSheet } from './SimuladosPage';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const SHORT_WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -26,10 +27,10 @@ export function RevisarPage() {
       <LargeTitle title="Revisar" eyebrow="Revisão espaçada · FSRS-7" />
       <div className="rf-hero-card">
         <span className="rf-app-icon rf-app-icon-lg" style={{ background: 'var(--ring-3)' }}><Icon name="review" size={28} /></span>
-        <p className="rf-hero-title">Temas e revisões chegam na próxima etapa</p>
+        <p className="rf-hero-title">Revisão por questões chega na próxima etapa</p>
         <p className="rf-muted">
-          Cada aula concluída vai poder virar um tema com revisões agendadas pelo FSRS-7, como na 2.0: registrar acertos e
-          total, dificuldade e histórico. {done > 0 ? `Você já tem ${done} aula(s) concluída(s) prontas para virar tema.` : ''}
+          Cada aula ou tópico do edital vira um tema. No dia da revisão você resolve questões, registra acertos e total, e o
+          FSRS-7 marca a próxima data. {done > 0 ? `Você já tem ${done} aula(s) concluída(s) prontas para virar tema.` : ''}
         </p>
       </div>
     </div>
@@ -41,44 +42,6 @@ export function RevisarPage() {
 const HEATMAP_WEEKS = 18;
 const HEATMAP_LABELS = [['mon', 'S'], ['tue', ''], ['wed', 'Q'], ['thu', ''], ['fri', 'S'], ['sat', ''], ['sun', 'D']] as const;
 
-function ExamSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { repo } = useRepository();
-  const today = useToday();
-  const toast = useToast();
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState(today);
-  const [total, setTotal] = useState('');
-  const [correct, setCorrect] = useState('');
-  const t = Number(total);
-  const c = Number(correct);
-  const valid = title.trim() && t > 0 && c >= 0 && c <= t && Number.isInteger(t) && Number.isInteger(c);
-
-  function save(e: FormEvent) {
-    e.preventDefault();
-    if (!valid) return;
-    const id = newId();
-    repo.put('exams', [{ id, title: title.trim(), date, total: t, correct: c }]);
-    toast({ message: `Simulado registrado: ${Math.round((c / t) * 100)}%`, undo: () => repo.remove('exams', [id]) });
-    setTitle(''); setTotal(''); setCorrect('');
-    onClose();
-  }
-
-  return (
-    <Sheet open={open} title="Registrar simulado" onClose={onClose}>
-      <form className="rf-section" onSubmit={save}>
-        <div className="rf-field"><label htmlFor="exam-title">Nome</label><input id="exam-title" className="rf-input" value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex.: Simulado ENARE 1" /></div>
-        <div className="rf-field"><label htmlFor="exam-date">Data</label><input id="exam-date" className="rf-input" type="date" value={date} onChange={e => setDate(e.target.value || today)} /></div>
-        <div className="rf-field-row">
-          <div className="rf-field"><label htmlFor="exam-correct">Acertos</label><input id="exam-correct" className="rf-input" inputMode="numeric" value={correct} onChange={e => setCorrect(e.target.value.replace(/\D/g, ''))} /></div>
-          <div className="rf-field"><label htmlFor="exam-total">Questões</label><input id="exam-total" className="rf-input" inputMode="numeric" value={total} onChange={e => setTotal(e.target.value.replace(/\D/g, ''))} /></div>
-        </div>
-        {t > 0 && c > t && <p role="alert" className="rf-alert rf-alert-error">Acertos não podem passar do total de questões.</p>}
-        <Button type="submit" variant="primary" icon="check" disabled={!valid}>Salvar</Button>
-      </form>
-    </Sheet>
-  );
-}
-
 export function ProgressoPage() {
   const today = useToday();
   const lessons = useCollection('lessons');
@@ -87,6 +50,7 @@ export function ProgressoPage() {
   const exams = useCollection('exams');
   const subjects = useCollection('subjects');
   const [examOpen, setExamOpen] = useState(false);
+  const navigate = useNavigate();
 
   const activity = { lessons: lessons ?? [], sessions: sessions ?? [], reviews: reviews ?? [] };
   const days = activeDays(activity);
@@ -133,7 +97,7 @@ export function ProgressoPage() {
           <p className="rf-widget-number rf-num">{doneTotal}</p>
           <p className="rf-widget-caption">de {lessons?.length ?? 0} concluídas</p>
         </Widget>
-        <Widget title="Simulados" icon="trophy" tint="var(--subject-4)">
+        <Widget title="Simulados" icon="trophy" tint="var(--subject-4)" onClick={() => navigate('/simulados')} label="Abrir simulados">
           <p className="rf-widget-number rf-num">{average ?? '—'}{average !== undefined && <small>%</small>}</p>
           <p className="rf-widget-caption">{sortedExams.length ? `média de ${sortedExams.length}` : 'nenhum ainda'}</p>
         </Widget>
@@ -166,9 +130,9 @@ export function ProgressoPage() {
 
       <InsetGroup
         id="simulados-title" title="Simulados"
-        trailing={<Button variant="ghost" icon="plus" onClick={() => setExamOpen(true)}>Registrar</Button>}
+        trailing={<><Button variant="ghost" icon="plus" onClick={() => setExamOpen(true)}>Registrar</Button><Link to="/simulados" className="rf-btn rf-btn-ghost" viewTransition>Ver tudo</Link></>}
       >
-        {sortedExams.length === 0 ? <li className="rf-cell rf-cell-empty">Registre seus simulados para acompanhar a evolução.</li> : sortedExams.map(e => (
+        {sortedExams.length === 0 ? <li className="rf-cell rf-cell-empty">Registre seus simulados para acompanhar a evolução.</li> : sortedExams.slice(0, 3).map(e => (
           <li key={e.id} className="rf-cell">
             <ProgressRing value={e.total ? e.correct / e.total : 0} size={36} label="Acerto" />
             <span className="rf-cell-stack">

@@ -10,6 +10,7 @@ import { InsetGroup, LargeTitle, ProgressRing } from '../ui/apple';
 import { Button, EmptyState, Help, Segmented, Sheet, Skeleton } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { LessonRow } from './HojePage';
+import { AiPromptSheet } from './PresetsPage';
 
 type Result = { title: string; summary: string; warnings: string[] };
 
@@ -18,6 +19,7 @@ export function CronogramaPage() {
   const lessons = useCollection('lessons');
   const navigate = useNavigate();
   const [importing, setImporting] = useState(false);
+  const [prompting, setPrompting] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
   return (
@@ -72,13 +74,14 @@ export function CronogramaPage() {
             <span className="rf-option-icon" style={{ background: 'var(--subject-2)' }}><Icon name="book" /></span>
             <strong>Usar um pronto</strong><span>FAFIPA, Medcof, Estratégia e MedReview.</span>
           </button>
-          <button type="button" className="rf-option" onClick={() => navigate('/cronograma/prontos')}>
+          <button type="button" className="rf-option" onClick={() => setPrompting(true)}>
             <span className="rf-option-icon" style={{ background: 'var(--subject-4)' }}><Icon name="sparkles" /></span>
             <strong>Gerar com IA</strong><span>Prints e PDFs viram cronograma.</span>
           </button>
         </div>
       </section>
 
+      <AiPromptSheet open={prompting} onClose={() => setPrompting(false)} />
       <ImportSheet
         open={importing}
         onClose={() => setImporting(false)}

@@ -43,10 +43,10 @@
   --shadow-float: 0 8px 32px -8px light-dark(rgb(0 0 0 / .18), rgb(0 0 0 / .65)), 0 0 0 .5px light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .1));
   --touch: 2.75rem; /* 44 pt minimum target */
 
-  /* Motion: Apple-like springs approximated with cubic curves. */
-  --ease: cubic-bezier(.25, .8, .25, 1);
-  --spring: cubic-bezier(.34, 1.56, .64, 1);
-  --fast: 140ms; --medium: 260ms; --slow: 420ms;
+  /* Motion: calm and short, decelerating curves only (no bounce or overshoot). */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --spring: cubic-bezier(.2, .7, .2, 1);
+  --fast: 120ms; --medium: 200ms; --slow: 320ms;
 
   /* System backgrounds and labels */
   --bg: light-dark(#f2f2f7, #000000);

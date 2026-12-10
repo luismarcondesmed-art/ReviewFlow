@@ -111,3 +111,14 @@ test('adds a ready-made schedule and shows its lessons on Hoje', async ({ page }
   await expect(page.getByRole('heading', { name: 'Aulas do dia' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Interpretação de Texto/ }).first()).toBeVisible();
 });
+
+test('records a mock exam and shows it in the history', async ({ page }) => {
+  await page.goto('/nova/simulados');
+  await page.getByRole('button', { name: 'Registrar simulado' }).click();
+  await page.getByLabel('Nome', { exact: true }).fill('ENARE 1');
+  await page.getByLabel('Acertos', { exact: true }).fill('70');
+  await page.getByLabel('Questões', { exact: true }).fill('100');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Simulado registrado: 70%')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Histórico' }).getByText('ENARE 1')).toBeVisible();
+});
