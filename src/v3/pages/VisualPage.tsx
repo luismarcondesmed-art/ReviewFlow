@@ -15,7 +15,7 @@ const SAMPLE: { id: string; title: string; subject: string; minutes: number; pri
   { id: 'd', title: 'Present perfect × simple past', subject: 'Inglês', minutes: 25, priority: 'low' },
 ];
 
-const ACCENT_SAMPLE: Record<string, string> = { petroleo: '#2f5d50', tinta: '#28497a', vinho: '#7a2a3a' };
+const ACCENT_SAMPLE: Record<string, string> = { petroleo: '#2f6b5c', tinta: '#2c5aa0', vinho: '#8e2c48' };
 
 function SampleToday() {
   const [done, setDone] = useState(() => new Set(SAMPLE.filter(s => s.done).map(s => s.id)));

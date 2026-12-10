@@ -1,7 +1,12 @@
-/* ReviewFlow 3.0 design tokens. Paper, ink and one accent; the font and accent are chosen in Ajustes
-   (data-font / data-accent on <html>, see appearance.ts). Only the latin subset is shipped, and each
-   face is downloaded only if the page uses it. */
+/* ReviewFlow 3.0 design tokens, in the idiom of Apple's apps: system greys, grouped surfaces, translucent
+   materials, continuous large corners, one accent. The serif face (chosen in Ajustes, data-font) sets
+   titles and reading text; Inter plays the role of the system UI font. Only the latin subset ships, and
+   each face is downloaded only if used. */
 
+@font-face {
+  font-family: 'Source Serif'; font-style: normal; font-weight: 200 900; font-display: swap;
+  src: url('@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2') format('woff2');
+}
 @font-face {
   font-family: 'Literata'; font-style: normal; font-weight: 200 900; font-display: swap;
   src: url('@fontsource-variable/literata/files/literata-latin-wght-normal.woff2') format('woff2');
@@ -9,10 +14,6 @@
 @font-face {
   font-family: 'Newsreader'; font-style: normal; font-weight: 200 800; font-display: swap;
   src: url('@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Source Serif'; font-style: normal; font-weight: 200 900; font-display: swap;
-  src: url('@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Inter Variable'; font-style: normal; font-weight: 100 900; font-display: swap;
@@ -23,71 +24,80 @@
   color-scheme: light dark;
 
   /* Type */
-  --font-serif: 'Literata', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', Menlo, monospace;
+  --font-serif: 'Source Serif', 'New York', Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
+  --text-xs: .75rem;
+  --text-sm: .875rem;
   --text-base: 1rem;
-  --text-xs: calc(var(--text-base) * .75);
-  --text-sm: calc(var(--text-base) * .875);
-  --text-lg: calc(var(--text-base) * 1.125);
-  --text-xl: calc(var(--text-base) * 1.375);
-  --text-2xl: calc(var(--text-base) * 1.875);
-  --text-3xl: calc(var(--text-base) * 2.5);
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-large-title: 2.125rem;
 
   /* Space (4 px grid), shape, depth */
-  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
-  --radius-sm: .375rem; --radius: .75rem; --radius-lg: 1.25rem; --radius-full: 999px;
-  --shadow-1: 0 1px 2px light-dark(rgb(40 30 10 / .06), rgb(0 0 0 / .4));
-  --shadow-2: 0 6px 24px -8px light-dark(rgb(40 30 10 / .18), rgb(0 0 0 / .6));
-  --touch: 2.75rem; /* 44 px minimum target */
+  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.25rem; --s6: 2rem; --s7: 3rem;
+  --radius-sm: .5rem; --radius: .875rem; --radius-lg: 1.375rem; --radius-full: 999px;
+  --shadow-1: 0 1px 2px light-dark(rgb(0 0 0 / .04), rgb(0 0 0 / .5));
+  --shadow-2: 0 10px 40px -12px light-dark(rgb(0 0 0 / .22), rgb(0 0 0 / .7));
+  --shadow-float: 0 8px 32px -8px light-dark(rgb(0 0 0 / .18), rgb(0 0 0 / .65)), 0 0 0 .5px light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .1));
+  --touch: 2.75rem; /* 44 pt minimum target */
 
-  /* Motion */
-  --ease: cubic-bezier(.2, .7, .2, 1);
-  --fast: 120ms; --medium: 220ms; --slow: 360ms;
+  /* Motion: Apple-like springs approximated with cubic curves. */
+  --ease: cubic-bezier(.25, .8, .25, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --fast: 140ms; --medium: 260ms; --slow: 420ms;
 
-  /* Surfaces and ink */
-  --bg: light-dark(#f7f5f0, #131312);
-  --surface: light-dark(#fffdf8, #1c1c1a);
-  --surface-2: light-dark(#efece4, #252522);
-  --ink: light-dark(#1d1b17, #ecebe6);
-  --ink-2: light-dark(#5e5a50, #a8a59c);
-  --ink-3: light-dark(#8b867a, #77746c);
-  --line: light-dark(#e2ddd1, #2e2e2a);
-  --danger: light-dark(#a3261f, #ff8f87);
-  --warn: light-dark(#8a5a00, #f2c26b);
-  --ok: light-dark(#2e6b3f, #8fd3a2);
+  /* System backgrounds and labels */
+  --bg: light-dark(#f2f2f7, #000000);
+  --surface: light-dark(#ffffff, #1c1c1e);
+  --surface-2: light-dark(#e9e9ee, #2c2c2e);
+  --surface-3: light-dark(#d9d9de, #3a3a3c);
+  --material: light-dark(rgb(255 255 255 / .72), rgb(30 30 32 / .72));
+  --ink: light-dark(#000000, #ffffff);
+  --ink-2: light-dark(rgb(60 60 67 / .64), rgb(235 235 245 / .64));
+  --ink-3: light-dark(rgb(60 60 67 / .36), rgb(235 235 245 / .32));
+  --line: light-dark(rgb(60 60 67 / .14), rgb(84 84 88 / .5));
+  --danger: light-dark(#ff3b30, #ff453a);
+  --warn: light-dark(#ff9500, #ff9f0a);
+  --ok: light-dark(#34c759, #30d158);
 
-  /* Accent (petróleo by default) */
-  --accent: light-dark(#2f5d50, #8cc7b4);
-  --accent-ink: light-dark(#fffdf8, #10201b);
-  --accent-soft: light-dark(#e1ebe6, #1d2f29);
+  /* Ring colours (Apple Activity style) */
+  --ring-1: light-dark(#ff2d55, #ff375f);
+  --ring-2: light-dark(#34c759, #30d158);
+  --ring-3: light-dark(#0a84ff, #40a8ff);
 
-  /* Subject colours: soft, legible in both themes. */
-  --subject-1: light-dark(#3f6fb5, #8db3ec);
-  --subject-2: light-dark(#a0522d, #e8a37c);
-  --subject-3: light-dark(#5b7f2a, #b2d67e);
-  --subject-4: light-dark(#8a3f8f, #d9a0de);
-  --subject-5: light-dark(#b0761b, #ecc072);
-  --subject-6: light-dark(#2a7f86, #86d0d6);
-  --subject-7: light-dark(#a33a55, #ec98ad);
-  --subject-8: light-dark(#5a5f6b, #b5bac6);
+  /* Accent: azul-tinta by default */
+  --accent: light-dark(#2c5aa0, #6ea8ff);
+  --accent-ink: #ffffff;
+  --accent-soft: light-dark(rgb(44 90 160 / .12), rgb(110 168 255 / .18));
+
+  /* Subject colours (Apple system palette) */
+  --subject-1: light-dark(#007aff, #0a84ff);
+  --subject-2: light-dark(#ff9500, #ff9f0a);
+  --subject-3: light-dark(#34c759, #30d158);
+  --subject-4: light-dark(#af52de, #bf5af2);
+  --subject-5: light-dark(#ff2d55, #ff375f);
+  --subject-6: light-dark(#30b0c7, #40c8e0);
+  --subject-7: light-dark(#5856d6, #5e5ce6);
+  --subject-8: light-dark(#a2845e, #ac8e68);
 }
 
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
+:root[data-font='literata'] { --font-serif: 'Literata', Georgia, serif; }
 :root[data-font='newsreader'] { --font-serif: 'Newsreader', Georgia, serif; }
-:root[data-font='source-serif'] { --font-serif: 'Source Serif', Georgia, serif; }
 
-:root[data-accent='tinta'] {
-  --accent: light-dark(#28497a, #9dbbec);
-  --accent-ink: light-dark(#fffdf8, #0f1a2c);
-  --accent-soft: light-dark(#e2e8f2, #1b2536);
+:root[data-accent='petroleo'] {
+  --accent: light-dark(#2f6b5c, #63c7a9);
+  --accent-ink: light-dark(#ffffff, #052119);
+  --accent-soft: light-dark(rgb(47 107 92 / .12), rgb(99 199 169 / .18));
 }
 :root[data-accent='vinho'] {
-  --accent: light-dark(#7a2a3a, #e7a0ae);
-  --accent-ink: light-dark(#fffdf8, #2a0f15);
-  --accent-soft: light-dark(#f1e3e5, #331c21);
+  --accent: light-dark(#8e2c48, #f0819f);
+  --accent-ink: light-dark(#ffffff, #2a0712);
+  --accent-soft: light-dark(rgb(142 44 72 / .12), rgb(240 129 159 / .18));
 }
 
 :root[data-text-size='large'] { font-size: 112.5%; }

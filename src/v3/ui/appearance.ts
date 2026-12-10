@@ -4,14 +4,14 @@ import { useSyncExternalStore } from 'react';
 // study data. It is applied as data-* attributes on <html>; tokens.css does the rest.
 
 export const FONTS = [
+  { id: 'source-serif', label: 'Source Serif', hint: 'Sóbria e neutra' },
   { id: 'literata', label: 'Literata', hint: 'Feita para leitura em tela' },
   { id: 'newsreader', label: 'Newsreader', hint: 'Editorial, de jornal' },
-  { id: 'source-serif', label: 'Source Serif', hint: 'Sóbria e neutra' },
 ] as const;
 
 export const ACCENTS = [
-  { id: 'petroleo', label: 'Verde-petróleo' },
   { id: 'tinta', label: 'Azul-tinta' },
+  { id: 'petroleo', label: 'Verde-petróleo' },
   { id: 'vinho', label: 'Vinho' },
 ] as const;
 
@@ -35,7 +35,7 @@ export interface Appearance {
   textSize: Id<typeof TEXT_SIZES>;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { font: 'literata', accent: 'petroleo', theme: 'auto', textSize: 'normal' };
+export const DEFAULT_APPEARANCE: Appearance = { font: 'source-serif', accent: 'tinta', theme: 'auto', textSize: 'normal' };
 
 const KEY = 'reviewflow3_appearance';
 const listeners = new Set<() => void>();
