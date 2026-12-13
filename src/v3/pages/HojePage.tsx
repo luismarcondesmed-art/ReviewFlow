@@ -8,7 +8,7 @@ import { useProfile } from '../data/useProfile';
 import { activeDays, availableOn, currentWeek, examScore, latestExam, minutesOn, overdue, streak, upcomingLoad } from '../data/stats';
 import { useToday } from '../data/useToday';
 import { useOverlays } from '../overlays';
-import { InsetGroup, LargeTitle, Rings, SwipeRow, Widget } from '../ui/apple';
+import { InsetGroup, LargeTitle, SwipeRow } from '../ui/apple';
 import { Button, formatMinutes, Help, Priority, Skeleton, SubjectChip } from '../ui/components';
 import { Icon } from '../ui/Icon';
 
@@ -104,150 +104,159 @@ export function HojePage() {
   const exam = exams && exams.length ? latestExam(exams) : undefined;
   const lessonsDone = todays?.filter(l => l.status === 'done').length ?? 0;
 
-  const rings = [
-    { label: 'Aulas', value: lessonsDone, goal: todays?.length ?? 0, colour: 'var(--ring-1)' },
-    { label: 'Tempo', value: studiedToday, goal: available, colour: 'var(--ring-2)', unit: 'min' },
-    { label: 'Revisões', value: reviewsToday, goal: dueTopics + reviewsToday, colour: 'var(--ring-3)' },
+  const dateLabel = new Date(`${today}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const pct = (v: number, goal: number) => (goal > 0 ? Math.min(100, (v / goal) * 100) : 0);
+  const streakDays = streak(days, today);
+
+  // Subjects marked as hard in recent mock exams: a first hint of where to focus.
+  const hardCount = new Map<string, number>();
+  for (const e of [...(exams ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)) {
+    for (const id of e.subjectIds ?? []) hardCount.set(id, (hardCount.get(id) ?? 0) + 1);
+  }
+  const focus = [...hardCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+  const dayStats = [
+    { label: 'Aulas', text: `${lessonsDone} de ${todays?.length ?? 0}`, value: pct(lessonsDone, todays?.length ?? 0), colour: 'var(--ring-1)' },
+    { label: 'Tempo', text: `${formatMinutes(studiedToday)} de ${formatMinutes(available)}`, value: pct(studiedToday, available), colour: 'var(--ring-2)' },
+    { label: 'Revisões', text: `${reviewsToday} de ${dueTopics + reviewsToday}`, value: pct(reviewsToday, dueTopics + reviewsToday), colour: 'var(--ring-3)' },
   ];
 
-  const dateLabel = new Date(`${today}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-
   return (
-    <div className="rf-page">
+    <div className="rf-page rf-today">
       <LargeTitle title="Hoje" eyebrow={dateLabel}>
         <p className="rf-subtitle">{greeting()}{profile?.name ? `, ${profile.name}` : ''}.</p>
       </LargeTitle>
 
-      <div className="rf-widgets">
-        <section className="rf-widget rf-span-2 rf-summary" aria-label="Resumo do dia">
-          <Rings rings={rings} />
-          <dl className="rf-ring-legend">
-            {rings.map(r => (
-              <div key={r.label}>
-                <dt style={{ color: r.colour }}>{r.label}</dt>
-                <dd className="rf-num">
-                  {r.unit === 'min' ? formatMinutes(r.value) : r.value}
-                  <small>/{r.unit === 'min' ? formatMinutes(r.goal) : r.goal}</small>
-                </dd>
+      <div className="rf-today-grid">
+        <div className="rf-today-main">
+          {todays === undefined ? (
+            <section className="rf-widget"><Skeleton lines={3} /></section>
+          ) : next ? (
+            <section className="rf-widget rf-next" aria-labelledby="next-title">
+              <span className="rf-widget-title"><Icon name="sparkles" size={15} /> Próximo</span>
+              <p id="next-title" className="rf-next-title">{next.title}</p>
+              <div className="rf-cell-meta">
+                <SubjectChip id={next.subjectId} name={subjectById.get(next.subjectId)?.name ?? next.subjectId} colour={subjectById.get(next.subjectId)?.color} />
+                {next.durationMinutes ? <span className="rf-num rf-muted">{formatMinutes(next.durationMinutes)}</span> : null}
+                <Priority value={next.priority} />
               </div>
-            ))}
-          </dl>
-        </section>
-
-        {todays === undefined ? (
-          <section className="rf-widget rf-span-2"><Skeleton lines={3} /></section>
-        ) : next ? (
-          <section className="rf-widget rf-span-2 rf-next" aria-labelledby="next-title">
-            <span className="rf-widget-title"><Icon name="sparkles" size={15} /> Próximo</span>
-            <p id="next-title" className="rf-next-title">{next.title}</p>
-            <div className="rf-cell-meta">
-              <SubjectChip id={next.subjectId} name={subjectById.get(next.subjectId)?.name ?? next.subjectId} colour={subjectById.get(next.subjectId)?.color} />
-              {next.durationMinutes ? <span className="rf-num rf-muted">{formatMinutes(next.durationMinutes)}</span> : null}
-              <Priority value={next.priority} />
-            </div>
-            <div className="rf-next-actions">
-              <Button variant="primary" icon="check" onClick={() => actions.complete(next)}>Concluir</Button>
-              <Button icon="forward" onClick={() => actions.postpone(next)}>Adiar</Button>
-              <Button variant="ghost" onClick={() => openLesson(next.id)}>Detalhes</Button>
-            </div>
-          </section>
-        ) : (
-          <section className="rf-widget rf-span-2 rf-next" aria-label="Próximo">
-            <span className="rf-widget-title"><Icon name="sparkles" size={15} /> Próximo</span>
-            <p className="rf-next-title">{todays.length ? 'Tudo feito por hoje.' : 'Dia livre no cronograma.'}</p>
-            <p className="rf-muted">
-              {todays.length ? 'Bom trabalho. Aproveite para adiantar a próxima aula.' : upcoming.length ? 'Que tal adiantar uma das próximas aulas?' : 'Importe ou monte um cronograma para encher o seu dia.'}
-            </p>
-            <div className="rf-next-actions">
-              {upcoming[0]
-                ? <Button variant="primary" icon="arrowRight" onClick={() => openLesson(upcoming[0].id)}>Adiantar “{upcoming[0].title}”</Button>
-                : <Button variant="primary" icon="calendar" onClick={() => navigate('/cronograma')}>Abrir cronograma</Button>}
-            </div>
-          </section>
-        )}
-
-        <Widget title="Sequência" icon="flame" tint="var(--warn)" label={`Sequência de ${streak(days, today)} dia(s)`}>
-          <p className="rf-widget-number rf-num">{streak(days, today)}<small> {streak(days, today) === 1 ? 'dia' : 'dias'}</small></p>
-          <div className="rf-week-dots" aria-hidden="true">
-            {week.map((d, i) => <span key={d} data-on={days.has(d)} data-today={d === today}>{WEEK_LETTERS[i]}</span>)}
-          </div>
-        </Widget>
-
-        <Widget title="Revisões" icon="review" tint="var(--ring-3)" onClick={() => navigate('/revisar')} label={`${dueTopics} revisões pendentes`}>
-          <p className="rf-widget-number rf-num">{dueTopics}</p>
-          <p className="rf-widget-caption">{dueTopics ? 'para hoje' : 'nada pendente'}</p>
-        </Widget>
-
-        <Widget title="Meta da semana" icon="target" tint="var(--ring-2)">
-          <p className="rf-widget-number rf-num">{formatMinutes(weekMinutes)}</p>
-          <div className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${weekGoal ? Math.min(100, (weekMinutes / weekGoal) * 100) : 0}%` }} /></div>
-          <p className="rf-widget-caption">de {formatMinutes(weekGoal)} planejados</p>
-        </Widget>
-
-        <Widget title="Simulado" icon="trophy" tint="var(--subject-4)" onClick={() => navigate('/simulados')} label={exam ? `Último simulado: ${examScore(exam)}%` : 'Simulados'}>
-          {exam ? (
-            <>
-              <p className="rf-widget-number rf-num">{examScore(exam)}<small>%</small></p>
-              <p className="rf-widget-caption">{exam.title}</p>
-            </>
+              <div className="rf-next-actions">
+                <Button variant="primary" icon="check" onClick={() => actions.complete(next)}>Concluir</Button>
+                <Button icon="forward" onClick={() => actions.postpone(next)}>Adiar</Button>
+                <Button variant="ghost" onClick={() => openLesson(next.id)}>Detalhes</Button>
+              </div>
+            </section>
           ) : (
-            <>
-              <p className="rf-widget-number rf-num">—</p>
-              <p className="rf-widget-caption">nenhum registrado</p>
-            </>
+            <section className="rf-widget rf-next" aria-label="Próximo">
+              <span className="rf-widget-title"><Icon name="sparkles" size={15} /> Próximo</span>
+              <p className="rf-next-title">{todays.length ? 'Tudo feito por hoje.' : 'Dia livre no cronograma.'}</p>
+              <p className="rf-muted">
+                {todays.length ? 'Bom trabalho. Aproveite para adiantar a próxima aula.' : upcoming.length ? 'Que tal adiantar uma das próximas aulas?' : 'Importe ou monte um cronograma para encher o seu dia.'}
+              </p>
+              <div className="rf-next-actions">
+                {upcoming[0]
+                  ? <Button variant="primary" icon="arrowRight" onClick={() => openLesson(upcoming[0].id)}>Adiantar a próxima aula</Button>
+                  : <Button variant="primary" icon="calendar" onClick={() => navigate('/cronograma')}>Abrir cronograma</Button>}
+              </div>
+            </section>
           )}
-        </Widget>
 
-        <section className="rf-widget rf-span-4" aria-labelledby="carga-title">
-          <span className="rf-widget-title" id="carga-title">
-            <Icon name="chart" size={15} /> Próximos 7 dias
-            <Help title="carga dos próximos dias">
-              <p>A barra é o tempo das aulas marcadas; a linha é o tempo que você reservou para aquele dia em Ajustes.</p>
-              <p>Dias acima da linha estão cheios: adie algo para equilibrar.</p>
-            </Help>
-          </span>
-          <div className="rf-load-chart">
-            {load.map(d => {
-              const cap = availableOn(d.date, profile);
-              const over = !byCount && d.planned > cap;
-              return (
-                <div key={d.date} className="rf-load-day" data-over={over} data-today={d.date === today}>
-                  <div className="rf-load-col" title={byCount ? `${d.count} aula(s)` : `${formatMinutes(d.planned)} de ${formatMinutes(cap)}`}>
-                    {!byCount && <i className="rf-load-cap" style={{ insetBlockEnd: `${(cap / maxLoad) * 100}%` }} />}
-                    <span style={{ blockSize: `${(loadValue(d) / maxLoad) * 100}%` }} />
-                  </div>
-                  <small>{d.date === today ? 'hoje' : shortDate(d.date).split(' ')[0]}</small>
+          {late.length > 0 && (
+            <InsetGroup
+              id="atrasadas-title" title="Atrasadas"
+              trailing={<Button variant="ghost" onClick={() => { for (const l of late) actions.postpone(l); }}>Passar para amanhã</Button>}
+            >
+              {late.slice(0, 5).map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} showDate />)}
+            </InsetGroup>
+          )}
+
+          <InsetGroup
+            id="aulas-title" title="Aulas do dia"
+            trailing={todays && todays.length > 0 ? <span className="rf-count">{lessonsDone}/{todays.length}</span> : undefined}
+            footer={todays && todays.length > 0 ? 'Deslize para a direita para concluir e para a esquerda para adiar.' : undefined}
+          >
+            {todays === undefined ? <li className="rf-cell"><Skeleton lines={2} /></li>
+              : todays.length === 0 ? <li className="rf-cell rf-cell-empty">Nenhuma aula marcada para hoje.</li>
+              : todays.map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} />)}
+          </InsetGroup>
+
+          {upcoming.length > 0 && (
+            <InsetGroup id="proximas-title" title="Próximas aulas">
+              {upcoming.map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} showDate />)}
+            </InsetGroup>
+          )}
+        </div>
+
+        <aside className="rf-today-side" aria-label="Resumo">
+          <section className="rf-widget" aria-labelledby="dia-title">
+            <span className="rf-widget-title" id="dia-title"><Icon name="today" size={15} /> Seu dia</span>
+            <dl className="rf-stat-bars">
+              {dayStats.map(d => (
+                <div key={d.label}>
+                  <dt>{d.label}</dt>
+                  <dd className="rf-num">{d.text}</dd>
+                  <div className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${d.value}%`, background: d.colour }} /></div>
                 </div>
-              );
-            })}
-          </div>
-        </section>
+              ))}
+            </dl>
+          </section>
+
+          <section className="rf-widget" aria-labelledby="semana-title">
+            <span className="rf-widget-title" id="semana-title"><Icon name="flame" size={15} /> Semana</span>
+            <div className="rf-week-row">
+              <p className="rf-widget-number rf-num" title={`Sequência de ${streakDays} dia(s)`}>{streakDays}<small> {streakDays === 1 ? 'dia' : 'dias'} seguidos</small></p>
+            </div>
+            <div className="rf-week-dots" aria-hidden="true">
+              {week.map((d, i) => <span key={d} data-on={days.has(d)} data-today={d === today}>{WEEK_LETTERS[i]}</span>)}
+            </div>
+            <div className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${pct(weekMinutes, weekGoal)}%` }} /></div>
+            <p className="rf-widget-caption">{formatMinutes(weekMinutes)} de {formatMinutes(weekGoal)} na semana</p>
+          </section>
+
+          <section className="rf-widget" aria-labelledby="carga-title">
+            <span className="rf-widget-title" id="carga-title">
+              <Icon name="chart" size={15} /> Próximos 7 dias
+              <Help title="carga dos próximos dias">
+                <p>A barra é o tempo das aulas marcadas (ou o número de aulas, quando elas não têm duração); a linha é o tempo que você reservou para aquele dia em Ajustes.</p>
+                <p>Dias acima da linha estão cheios: adie algo para equilibrar.</p>
+              </Help>
+            </span>
+            <div className="rf-load-chart">
+              {load.map(d => {
+                const cap = availableOn(d.date, profile);
+                const over = !byCount && d.planned > cap;
+                return (
+                  <div key={d.date} className="rf-load-day" data-over={over} data-today={d.date === today}>
+                    <div className="rf-load-col" title={byCount ? `${d.count} aula(s)` : `${formatMinutes(d.planned)} de ${formatMinutes(cap)}`}>
+                      {!byCount && <i className="rf-load-cap" style={{ insetBlockEnd: `${(cap / maxLoad) * 100}%` }} />}
+                      <span style={{ blockSize: `${(loadValue(d) / maxLoad) * 100}%` }} />
+                    </div>
+                    <small>{d.date === today ? 'hoje' : shortDate(d.date).split(' ')[0]}</small>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="rf-widget" aria-labelledby="desempenho-title">
+            <span className="rf-widget-title" id="desempenho-title"><Icon name="target" size={15} /> Desempenho</span>
+            <button type="button" className="rf-side-link" onClick={() => navigate('/revisar')}>
+              <span>Revisões pendentes</span><strong className="rf-num">{dueTopics}</strong>
+            </button>
+            <button type="button" className="rf-side-link" onClick={() => navigate('/simulados')} aria-label={exam ? `Último simulado: ${examScore(exam)}%` : 'Simulados'}>
+              <span>Último simulado</span><strong className="rf-num">{exam ? `${examScore(exam)}%` : '—'}</strong>
+            </button>
+            {focus.length > 0 && (
+              <div className="rf-focus">
+                <small>Onde focar</small>
+                <div className="rf-cell-meta">
+                  {focus.map(([id]) => <SubjectChip key={id} id={id} name={subjectById.get(id)?.name ?? id} colour={subjectById.get(id)?.color} />)}
+                </div>
+              </div>
+            )}
+          </section>
+        </aside>
       </div>
-
-      {late.length > 0 && (
-        <InsetGroup
-          id="atrasadas-title" title="Atrasadas"
-          trailing={<Button variant="ghost" onClick={() => { for (const l of late) actions.postpone(l); }}>Passar para amanhã</Button>}
-        >
-          {late.slice(0, 5).map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} showDate />)}
-        </InsetGroup>
-      )}
-
-      <InsetGroup
-        id="aulas-title" title="Aulas do dia"
-        trailing={todays && todays.length > 0 ? <span className="rf-count">{lessonsDone}/{todays.length}</span> : undefined}
-        footer={todays && todays.length > 0 ? 'Deslize para a direita para concluir e para a esquerda para adiar.' : undefined}
-      >
-        {todays === undefined ? <li className="rf-cell"><Skeleton lines={2} /></li>
-          : todays.length === 0 ? <li className="rf-cell rf-cell-empty">Nenhuma aula marcada para hoje.</li>
-          : todays.map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} />)}
-      </InsetGroup>
-
-      {upcoming.length > 0 && (
-        <InsetGroup id="proximas-title" title="Próximas aulas">
-          {upcoming.map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} showDate />)}
-        </InsetGroup>
-      )}
     </div>
   );
 }
