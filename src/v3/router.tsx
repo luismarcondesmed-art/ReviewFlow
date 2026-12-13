@@ -1,10 +1,12 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { Shell } from './Shell';
 import { CronogramaDetailPage, CronogramaPage } from './pages/CronogramaPage';
+import { BancoPage } from './pages/BancoPage';
 import { PresetsPage } from './pages/PresetsPage';
+import { RevisarPage } from './pages/RevisarPage';
 import { SimuladosPage } from './pages/SimuladosPage';
 import { HojePage } from './pages/HojePage';
-import { AjustesPage, ProgressoPage, RevisarPage } from './pages/placeholders';
+import { AjustesPage, ProgressoPage } from './pages/placeholders';
 import { VisualPage } from './pages/VisualPage';
 
 export const BASENAME = '/nova';
@@ -22,6 +24,7 @@ export const router = createBrowserRouter([
       { path: 'simulados', element: <SimuladosPage /> },
       { path: 'cronograma/:scheduleId', element: <CronogramaDetailPage /> },
       { path: 'revisar', element: <RevisarPage /> },
+      { path: 'revisar/banco', element: <BancoPage /> },
       { path: 'progresso', element: <ProgressoPage /> },
       { path: 'ajustes', element: <AjustesPage /> },
       { path: 'visual', element: <VisualPage /> },

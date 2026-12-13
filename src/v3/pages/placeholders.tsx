@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
 import { newId, type Profile, type Subject, type WeeklyMinutes } from '../../domain/entities';
+import { accuracy, focusList, questionStats } from '../data/memory';
 import { useCollection } from '../data/useCollection';
 import { useProfile } from '../data/useProfile';
 import { useRepository } from '../data/RepositoryProvider';
@@ -12,6 +13,7 @@ import { ACCENTS, FONTS, setAppearance, TEXT_SIZES, THEMES, useAppearance } from
 import { Button, EmptyState, formatMinutes, Help, Segmented, Sheet, SubjectChip } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
+import { pct } from './RevisarPage';
 import { ExamSheet } from './SimuladosPage';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -19,28 +21,82 @@ const SHORT_WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 /* ── Revisar ───────────────────────────────────────────────────────────── */
 
-export function RevisarPage() {
-  const lessons = useCollection('lessons');
-  const done = lessons?.filter(l => l.status === 'done').length ?? 0;
-  return (
-    <div className="rf-page">
-      <LargeTitle title="Revisar" eyebrow="Revisão espaçada · FSRS-7" />
-      <div className="rf-hero-card">
-        <span className="rf-app-icon rf-app-icon-lg" style={{ background: 'var(--ring-3)' }}><Icon name="review" size={28} /></span>
-        <p className="rf-hero-title">Revisão por questões chega na próxima etapa</p>
-        <p className="rf-muted">
-          Cada aula ou tópico do edital vira um tema. No dia da revisão você resolve questões, registra acertos e total, e o
-          FSRS-7 marca a próxima data. {done > 0 ? `Você já tem ${done} aula(s) concluída(s) prontas para virar tema.` : ''}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /* ── Progresso ─────────────────────────────────────────────────────────── */
 
 const HEATMAP_WEEKS = 18;
 const HEATMAP_LABELS = [['mon', 'S'], ['tue', ''], ['wed', 'Q'], ['thu', ''], ['fri', 'S'], ['sat', ''], ['sun', 'D']] as const;
+
+const QUESTION_WEEKS = 8;
+
+function QuestionsSection({ today }: { today: string }) {
+  const navigate = useNavigate();
+  const topics = useCollection('topics') ?? [];
+  const reviews = useCollection('reviews') ?? [];
+  const subjects = useCollection('subjects');
+  const stats = questionStats(topics, reviews);
+  const subjectById = new Map(subjects?.map(s => [s.id, s]));
+  const monday = currentWeek(today)[0];
+  const weeks = Array.from({ length: QUESTION_WEEKS }, (_, i) => {
+    const start = addDays(monday, -7 * (QUESTION_WEEKS - 1 - i));
+    const end = addDays(start, 6);
+    let correct = 0;
+    let total = 0;
+    for (const r of reviews) if (r.questions && r.date >= start && r.date <= end) { correct += r.questions.correct; total += r.questions.total; }
+    return { start, correct, total };
+  });
+  const weakest = [...stats.bySubject.entries()].filter(([, s]) => s.total >= 5)
+    .map(([id, s]) => ({ id, s, acc: accuracy(s) ?? 0 })).sort((a, b) => a.acc - b.acc).slice(0, 5);
+  const focus = focusList(topics, reviews, today, 3);
+
+  return (
+    <>
+      <section className="rf-widget rf-span-4" aria-labelledby="questoes-title">
+        <span className="rf-widget-title" id="questoes-title">
+          <Icon name="target" size={15} /> Questões por semana
+          <Help title="questões por semana"><p>Altura da barra: questões feitas na semana. O número acima é o percentual de acerto. Barras laranja ficaram abaixo de 70%.</p></Help>
+        </span>
+        <p className="rf-muted rf-small rf-num">{stats.all.total} questões · {stats.all.correct} acertos · {stats.all.total - stats.all.correct} erros · {pct(accuracy(stats.all))} de acerto</p>
+        <div className="rf-exam-chart" role="img" aria-label={weeks.map(w => `semana de ${w.start}: ${w.correct}/${w.total}`).join('; ')}>
+          {weeks.map(w => {
+            const max = Math.max(1, ...weeks.map(x => x.total));
+            const acc = accuracy(w);
+            return (
+              <div key={w.start} className="rf-exam-bar">
+                <small className="rf-num">{acc === undefined ? '' : Math.round(acc * 100)}</small>
+                <div><span style={{ blockSize: `${(w.total / max) * 100}%`, background: acc !== undefined && acc < 0.7 ? 'var(--warn)' : 'var(--ok)' }} /></div>
+                <small>{new Date(`${w.start}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' })}</small>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <InsetGroup id="fracas-title" title="Onde focar" trailing={<Link to="/revisar/banco" className="rf-btn rf-btn-ghost" viewTransition>Banco de estudo</Link>}
+        footer="Matérias com menor acerto (mínimo de 5 questões) e os temas em que uma revisão rende mais agora.">
+        {weakest.length === 0 && focus.length === 0 ? <li className="rf-cell rf-cell-empty">Registre revisões com questões para ver onde focar.</li> : null}
+        {weakest.map(w => (
+          <li key={w.id} className="rf-cell">
+            <span className="rf-cell-stack">
+              <SubjectChip id={w.id} name={subjectById.get(w.id)?.name ?? w.id} colour={subjectById.get(w.id)?.color} />
+              <small className="rf-num">{w.s.total - w.s.correct} erros em {w.s.total} questões</small>
+            </span>
+            <span className="rf-acc-bar" aria-hidden="true"><span style={{ inlineSize: `${w.acc * 100}%` }} data-low={w.acc < 0.7} /></span>
+            <strong className="rf-num rf-acc-value">{pct(w.acc)}</strong>
+          </li>
+        ))}
+        {focus.map(f => (
+          <li key={f.topic.id}>
+            <button type="button" className="rf-cell rf-cell-button" onClick={() => navigate('/revisar')}>
+              <Icon name="review" size={18} />
+              <span className="rf-cell-stack"><span className="rf-cell-title">{f.topic.title}</span><small>{f.reasons.join(' · ')}</small></span>
+              <Icon name="chevronRight" size={16} />
+            </button>
+          </li>
+        ))}
+      </InsetGroup>
+    </>
+  );
+}
 
 export function ProgressoPage() {
   const today = useToday();
@@ -115,6 +171,8 @@ export function ProgressoPage() {
           <div className="rf-heatmap-legend" aria-hidden="true">menos {[0, 1, 2, 3, 4].map(l => <span key={l} data-level={l} />)} mais</div>
         </section>
       </div>
+
+      <QuestionsSection today={today} />
 
       <InsetGroup id="materias-title" title="Por matéria">
         {subjectRows.length === 0 ? <li className="rf-cell rf-cell-empty">Conclua aulas para ver o progresso por matéria.</li> : subjectRows.map(([id, s]) => (
