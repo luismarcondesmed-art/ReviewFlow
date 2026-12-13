@@ -14,34 +14,56 @@ import { useToast } from '../ui/toast';
 
 const PER_DAY = [1, 2, 3, 4, 5].map(n => ({ id: String(n), label: String(n) }));
 
-export const AI_PROMPT = `Monte um cronograma de estudos no formato JSON abaixo, a partir do material que vou enviar (prints, PDF do edital ou lista de aulas). Responda só com o JSON.
+export const AI_PROMPT = `Você vai transformar um material de estudo em um plano de estudos no formato JSON do app ReviewFlow.
+
+O MATERIAL vem logo abaixo, depois de "MATERIAL:". Pode ser:
+- o conteúdo programático de um edital de concurso (lista de disciplinas e tópicos numerados);
+- uma lista de temas ou tópicos para estudar com questões;
+- a lista de aulas de um curso (texto, prints ou PDF).
+
+COMO CONVERTER
+1. Cada disciplina do material vira um bloco ("blocks"). Mantenha a ordem do material.
+2. Cada tópico vira um item de estudo ("lessons"):
+   - "title": o tópico em até 90 caracteres, sem a numeração.
+   - "subject": a disciplina (igual para todos os tópicos do bloco).
+   - "notes": o texto completo do tópico, como está no material, com subtópicos.
+   - "extra": { "item": "a numeração do material, ex.: 3.2" } quando houver.
+3. Tópicos longos, que juntam assuntos diferentes (separados por ponto e vírgula ou com vários subitens), viram um item por assunto. Itens curtos demais do mesmo assunto podem ser unidos. Não invente assuntos que não estão no material.
+4. "priority" (essential | high | medium | low | optional): use o peso da disciplina ou o número de questões quando o material informar; se não informar, use a incidência típica do assunto em provas dessa banca ou área. Na dúvida, use "medium".
+5. "durationMinutes": estimativa do tempo de estudo do tópico (30 a 120).
+6. Não coloque datas: o app distribui pelos dias de estudo.
+7. Preencha "title" (nome do concurso ou curso), "source" (banca, curso ou professor), "track" e, se souber, "examDate" (AAAA-MM-DD).
+
+Responda SOMENTE com o JSON, sem comentários, neste formato:
 
 {
   "format": "reviewflow.schedule",
   "version": 1,
-  "title": "Nome do cronograma",
-  "source": "Curso, banca ou professor",
-  "track": "concurso | residencia | graduacao | vestibular | idiomas | outro",
+  "title": "Concurso X — Cargo Y",
+  "source": "Banca",
+  "track": "concurso",
+  "examDate": "AAAA-MM-DD",
   "blocks": [
     {
-      "title": "Semana 1",
+      "title": "Língua Portuguesa",
       "lessons": [
         {
-          "title": "Nome da aula",
-          "subject": "Matéria",
-          "area": "Grande área (opcional)",
-          "teacher": "Professor (opcional)",
-          "date": "AAAA-MM-DD (opcional)",
-          "durationMinutes": 50,
-          "priority": "essential | high | medium | low | optional",
-          "notes": "Conteúdo cobrado (opcional)"
+          "title": "Interpretação de texto",
+          "subject": "Língua Portuguesa",
+          "priority": "essential",
+          "durationMinutes": 60,
+          "notes": "1. Compreensão e interpretação de textos de gêneros variados.",
+          "extra": { "item": "1" }
         }
       ]
     }
   ]
 }
 
-Regras: mantenha a ordem do material; uma aula por item; não invente datas que não estejam no material.`;
+"track" é um destes: concurso, residencia, graduacao, vestibular, idiomas, outro.
+
+MATERIAL:
+`;
 
 function AddPresetSheet({ preset, onClose }: { preset: Preset | null; onClose: () => void }) {
   const { repo } = useRepository();
@@ -104,7 +126,7 @@ export function AiPromptSheet({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <Sheet open={open} title="Gerar com IA" onClose={onClose}>
       <p className="rf-muted">
-        Copie o prompt e cole no ChatGPT, Claude ou Gemini junto com prints, o PDF do edital ou a lista de aulas.
+        Copie o prompt, cole no ChatGPT, Claude ou Gemini e, logo depois de “MATERIAL:”, cole o conteúdo do edital, a lista de temas ou as aulas (texto, prints ou PDF).
         Depois importe aqui o JSON que ele devolver.
       </p>
       <Button variant="primary" icon="sparkles" onClick={() => void copyPrompt()}>Copiar prompt</Button>
