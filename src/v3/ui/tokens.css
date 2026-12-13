@@ -47,17 +47,19 @@
   --ease: cubic-bezier(.2, .7, .2, 1);
   --spring: cubic-bezier(.2, .7, .2, 1);
   --fast: 120ms; --medium: 200ms; --slow: 320ms;
+  --reveal: 380ms; --reveal-step: 60ms;
 
   /* System backgrounds and labels */
-  --bg: light-dark(#f2f2f7, #000000);
-  --surface: light-dark(#ffffff, #1c1c1e);
-  --surface-2: light-dark(#e9e9ee, #2c2c2e);
-  --surface-3: light-dark(#d9d9de, #3a3a3c);
-  --material: light-dark(rgb(255 255 255 / .72), rgb(30 30 32 / .72));
-  --ink: light-dark(#000000, #ffffff);
-  --ink-2: light-dark(rgb(60 60 67 / .64), rgb(235 235 245 / .64));
-  --ink-3: light-dark(rgb(60 60 67 / .36), rgb(235 235 245 / .32));
-  --line: light-dark(rgb(60 60 67 / .14), rgb(84 84 88 / .5));
+  /* Dark is a soft blue-grey (not pure black); the AMOLED theme below keeps true black. */
+  --bg: light-dark(#f2f2f7, #15181d);
+  --surface: light-dark(#ffffff, #1f232a);
+  --surface-2: light-dark(#e9e9ee, #2a2f38);
+  --surface-3: light-dark(#d9d9de, #363c47);
+  --material: light-dark(rgb(255 255 255 / .72), rgb(31 35 42 / .74));
+  --ink: light-dark(#000000, #eef1f6);
+  --ink-2: light-dark(rgb(60 60 67 / .64), rgb(214 223 238 / .66));
+  --ink-3: light-dark(rgb(60 60 67 / .36), rgb(214 223 238 / .34));
+  --line: light-dark(rgb(60 60 67 / .14), rgb(150 165 190 / .16));
   --danger: light-dark(#ff3b30, #ff453a);
   --warn: light-dark(#ff9500, #ff9f0a);
   --ok: light-dark(#34c759, #30d158);
@@ -85,6 +87,11 @@
 
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
+:root[data-theme='amoled'] {
+  color-scheme: dark;
+  --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --surface-3: #3a3a3c; --material: rgb(30 30 32 / .72);
+  --ink: #ffffff; --ink-2: rgb(235 235 245 / .64); --ink-3: rgb(235 235 245 / .32); --line: rgb(84 84 88 / .5);
+}
 
 :root[data-font='literata'] { --font-serif: 'Literata', Georgia, serif; }
 :root[data-font='newsreader'] { --font-serif: 'Newsreader', Georgia, serif; }
@@ -103,5 +110,5 @@
 :root[data-text-size='large'] { font-size: 112.5%; }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --fast: 0ms; --medium: 0ms; --slow: 0ms; }
+  :root { --fast: 0ms; --medium: 0ms; --slow: 0ms; --reveal: 0ms; --reveal-step: 0ms; }
 }
