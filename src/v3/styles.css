@@ -25,7 +25,21 @@ textarea { font-family: var(--font-mono); font-size: var(--text-sm); }
 /* Page changes: only the content cross-fades; the bars stay put. */
 .rf-navbar { view-transition-name: rf-navbar; }
 .rf-tabbar-dock { view-transition-name: rf-tabbar; }
-::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 160ms; animation-timing-function: var(--ease); }
+/* The old page leaves at once; the new one builds up section by section (see .rf-page below). */
+::view-transition-old(root) { animation: rf-leave 90ms ease-out both; }
+::view-transition-new(root) { animation: none; }
+@keyframes rf-leave { to { opacity: 0; } }
+
+/* Progressive entrance: each block of a page (and each widget on Hoje) fades in a beat after the previous. */
+.rf-page > *, .rf-widgets > * { animation: rf-rise var(--reveal) var(--ease) both; }
+.rf-page > :nth-child(2), .rf-widgets > :nth-child(2) { animation-delay: calc(var(--reveal-step) * 1); }
+.rf-page > :nth-child(3), .rf-widgets > :nth-child(3) { animation-delay: calc(var(--reveal-step) * 2); }
+.rf-page > :nth-child(4), .rf-widgets > :nth-child(4) { animation-delay: calc(var(--reveal-step) * 3); }
+.rf-page > :nth-child(5), .rf-widgets > :nth-child(5) { animation-delay: calc(var(--reveal-step) * 4); }
+.rf-page > :nth-child(6), .rf-widgets > :nth-child(6) { animation-delay: calc(var(--reveal-step) * 5); }
+.rf-page > :nth-child(n+7), .rf-widgets > :nth-child(n+7) { animation-delay: calc(var(--reveal-step) * 6); }
+.rf-widgets { --reveal-step: 45ms; }
+@keyframes rf-rise { from { opacity: 0; transform: translateY(3px); } }
 ::view-transition-old(rf-navbar), ::view-transition-new(rf-navbar), ::view-transition-old(rf-tabbar), ::view-transition-new(rf-tabbar) { animation: none; }
 
 /* ── Chrome: navigation bar and floating tab bar ──────────────────────── */

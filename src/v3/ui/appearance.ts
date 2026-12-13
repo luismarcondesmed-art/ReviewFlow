@@ -19,6 +19,7 @@ export const THEMES = [
   { id: 'auto', label: 'Automático' },
   { id: 'light', label: 'Claro' },
   { id: 'dark', label: 'Escuro' },
+  { id: 'amoled', label: 'Preto' },
 ] as const;
 
 export const TEXT_SIZES = [
