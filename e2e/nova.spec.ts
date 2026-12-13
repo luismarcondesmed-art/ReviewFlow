@@ -122,3 +122,28 @@ test('records a mock exam and shows it in the history', async ({ page }) => {
   await expect(page.getByText('Simulado registrado: 70%')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Histórico' }).getByText('ENARE 1')).toBeVisible();
 });
+
+test('completing a lesson adds a topic and a question review updates the stats', async ({ page }) => {
+  await page.goto('/nova/cronograma/prontos');
+  await page.getByRole('button', { name: /Concurso FAFIPA/ }).click();
+  await page.getByRole('button', { name: 'Adicionar cronograma' }).click();
+  await expect(page).toHaveURL(/preset-fafipa$/);
+  await page.getByRole('checkbox', { name: /Interpretação de Texto/ }).first().click();
+  await expect(page.getByText(/enviada para revisão/)).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Revisar' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Revisar' })).toBeVisible();
+  await page.getByRole('button', { name: /^Revisar Interpretação de Texto/ }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Revisar tema' });
+  await sheet.getByLabel('Acertos', { exact: true }).fill('4');
+  await sheet.getByLabel('Questões', { exact: true }).fill('10');
+  await sheet.getByLabel('O que errei').fill('Confundi ideia central com tema.');
+  await sheet.getByRole('button', { name: 'Salvar revisão' }).click();
+  await expect(page.getByText(/Revisão registrada/)).toBeVisible();
+  await expect(page.getByText('4/10 questões')).toBeVisible();
+  await expect(page.getByText(/acerto de 40%/).first()).toBeVisible();
+
+  await page.getByRole('link', { name: /Banco de estudo/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Banco de estudo' })).toBeVisible();
+  await expect(page.getByText(/6 erros/).first()).toBeVisible();
+});

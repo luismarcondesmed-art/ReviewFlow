@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
 import type { Lesson, Subject } from '../../domain/entities';
 import { PRIORITIES } from '../../domain/schedule/format';
+import { focusList } from '../data/memory';
 import { useCollection } from '../data/useCollection';
 import { useLessonActions } from '../data/useLessonActions';
 import { useProfile } from '../data/useProfile';
@@ -93,7 +94,8 @@ export function HojePage() {
   const weekMinutes = week.reduce((sum, d) => sum + minutesOn(d, activity), 0);
   const weekGoal = profile ? profile.weeklyMinutes.reduce((a, b) => a + b, 0) : 0;
   const dueTopics = topics?.filter(t => t.memory && t.memory.dueAt <= today).length ?? 0;
-  const reviewsToday = reviews?.filter(r => r.date === today).length ?? 0;
+  // The automatic first study of a completed lesson (id ending in ~0) is not a review.
+  const reviewsToday = reviews?.filter(r => r.date === today && !r.id.endsWith('~0')).length ?? 0;
   const load = lessons ? upcomingLoad(lessons, today) : [];
   // Without durations (ready-made schedules have none) the chart counts lessons instead of minutes.
   const byCount = load.every(d => d.planned === 0) && load.some(d => d.count > 0);
@@ -113,7 +115,8 @@ export function HojePage() {
   for (const e of [...(exams ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)) {
     for (const id of e.subjectIds ?? []) hardCount.set(id, (hardCount.get(id) ?? 0) + 1);
   }
-  const focus = [...hardCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const examFocus = [...hardCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const topicFocus = focusList(topics ?? [], reviews ?? [], today, 3);
 
   const dayStats = [
     { label: 'Aulas', text: `${lessonsDone} de ${todays?.length ?? 0}`, value: pct(lessonsDone, todays?.length ?? 0), colour: 'var(--ring-1)' },
@@ -246,11 +249,25 @@ export function HojePage() {
             <button type="button" className="rf-side-link" onClick={() => navigate('/simulados')} aria-label={exam ? `Último simulado: ${examScore(exam)}%` : 'Simulados'}>
               <span>Último simulado</span><strong className="rf-num">{exam ? `${examScore(exam)}%` : '—'}</strong>
             </button>
-            {focus.length > 0 && (
+            {topicFocus.length > 0 ? (
+              <div className="rf-focus">
+                <small>Onde focar</small>
+                <ul className="rf-focus-list">
+                  {topicFocus.map(f => (
+                    <li key={f.topic.id}>
+                      <button type="button" onClick={() => navigate('/revisar')}>
+                        <span>{f.topic.title}</span>
+                        <small>{f.reasons.slice(0, 2).join(' · ')}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : examFocus.length > 0 && (
               <div className="rf-focus">
                 <small>Onde focar</small>
                 <div className="rf-cell-meta">
-                  {focus.map(([id]) => <SubjectChip key={id} id={id} name={subjectById.get(id)?.name ?? id} colour={subjectById.get(id)?.color} />)}
+                  {examFocus.map(([id]) => <SubjectChip key={id} id={id} name={subjectById.get(id)?.name ?? id} colour={subjectById.get(id)?.color} />)}
                 </div>
               </div>
             )}

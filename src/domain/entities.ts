@@ -105,6 +105,8 @@ export interface Topic extends Entity {
   /** Short notes and one link replace the 2.0 Notion tab. */
   notes?: string;
   link?: string;
+  /** Copied from the lesson; important topics get a higher retention target. */
+  priority?: SchedulePriority;
   memory?: MemoryState;
 }
 
@@ -133,6 +135,8 @@ export interface Review extends Entity {
   /** Question-based topic reviews keep the raw score. */
   questions?: { total: number; correct: number };
   durationSeconds?: number;
+  /** What went wrong (error notebook), shown at the next review of the topic. */
+  notes?: string;
 }
 
 /** A mock exam or question set (2.0 "Simulados"), shown under Progresso. */

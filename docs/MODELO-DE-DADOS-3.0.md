@@ -37,3 +37,10 @@ A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada
 - **Exclusão de verdade.** O Firestore propaga exclusões entre aparelhos, então não há marca `deleted` como na 2.0.
 - **FSRS.** Temas e cartões guardam o estado de memória (`memory`, modelo `fsrs-7`), mas a fonte da verdade são as revisões: o estado sempre pode ser recalculado repetindo-as em ordem.
 - **Formato.** Mudanças em uma entidade devem continuar lendo documentos antigos (campos novos opcionais). Se isso não bastar, a mudança vem com um passo de migração e teste.
+
+## Etapa 5 (13/12/2026)
+
+- `Topic.priority` (opcional): copiada da aula; muda a retenção desejada do tema (essencial +4 pontos, alta +2, baixa −3, opcional −5, entre 80% e 97%).
+- `Review.notes` (opcional): caderno de erros da revisão.
+- Tema criado a partir de uma aula: id `t~{id da aula}`; o estudo inicial é a revisão `t~{id da aula}~0` com nota Bom e sem questões (não entra nas estatísticas de acerto).
+- Campos novos são opcionais: não exigem migração nem mudança nas regras do Firestore.
