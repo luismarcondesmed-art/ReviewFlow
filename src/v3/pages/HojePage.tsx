@@ -14,6 +14,7 @@ import { useProfile } from '../data/useProfile';
 import { useToday } from '../data/useToday';
 import { useOverlays } from '../overlays';
 import { TasksCard } from '../TasksCard';
+import { GoogleNudge } from '../GoogleNudge';
 import { WelcomeCard } from '../Welcome';
 import { InsetGroup, LargeTitle, SwipeRow } from '../ui/apple';
 import { Button, formatMinutes, Help, Priority, Skeleton, SubjectChip, subjectColour } from '../ui/components';
@@ -488,6 +489,7 @@ export function HojePage() {
 
       <div className="rf-dash">
         <WelcomeCard />
+        <GoogleNudge />
         <NowCard today={today} short={short} setShort={setShort} />
         <PaceCard today={today} />
         <GoalsCard today={today} />
