@@ -208,3 +208,38 @@ CONHECIMENTOS ESPECÍFICOS (25 questões): Atenção Básica; Saúde da Família
   await page.getByRole('checkbox', { name: 'Atenção Básica' }).click();
   await expect(card.getByText('1/4')).toBeVisible();
 });
+
+test('builds a plan from scratch, practises questions on a lesson and sees it on the agenda', async ({ page }) => {
+  await page.goto('/nova/cronograma');
+  await page.getByRole('button', { name: /Montar do zero/ }).click();
+  await page.getByLabel('Nome do plano').fill('Meu plano');
+  await page.getByRole('button', { name: 'Criar e adicionar aulas' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Meu plano' })).toBeVisible();
+  const form = page.getByRole('dialog', { name: 'Adicionar aula' });
+  await form.getByLabel('Título').fill('Crase e regência');
+  await form.getByLabel('Matéria').selectOption({ label: 'Nova matéria…' });
+  await form.getByLabel('Nome da matéria').fill('Língua Portuguesa');
+  await form.getByLabel('Nome do bloco').fill('Semana 1');
+  await form.getByRole('button', { name: 'Adicionar aula' }).click();
+  await expect(form).toBeHidden();
+
+  await page.getByRole('button', { name: /^Crase e regência/ }).first().click();
+  await page.getByRole('button', { name: 'Treinar questões' }).click();
+  const treino = page.getByRole('dialog', { name: 'Treino de questões' });
+  for (let i = 0; i < 5; i++) {
+    await treino.locator('.rf-treino-option').first().click();
+    await treino.getByRole('button', { name: 'Responder' }).click();
+    await treino.getByRole('button', { name: i === 4 ? 'Ver resultado' : 'Próxima' }).click();
+  }
+  await expect(treino.getByText(/de 5/)).toBeVisible();
+  await treino.getByRole('button', { name: 'Registrar no FSRS-7' }).click();
+  const log = page.getByRole('dialog', { name: 'Registrar estudo' });
+  await expect(log.locator('#log-total')).toHaveValue('5');
+  await log.getByRole('button', { name: 'Fechar' }).click();
+
+  await page.locator('a.rf-back').click();
+  await page.getByRole('link', { name: 'Agenda', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Crase e regência/ })).toBeVisible();
+});

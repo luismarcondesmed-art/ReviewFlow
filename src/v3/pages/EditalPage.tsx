@@ -13,14 +13,11 @@ import { useToast } from '../ui/toast';
 import { InsetGroup, LargeTitle } from '../ui/apple';
 import { Button, Help, Segmented } from '../ui/components';
 import { Icon } from '../ui/Icon';
+import { IMPORTANCE } from '../ui/importance';
 
 // Plan from an edital: paste the "conteúdo programático", check the discipline → topic tree the reader
 // found (rename, set importance, drop what will not be studied), choose the deadline and create a plan.
 
-export const IMPORTANCE: { id: SchedulePriority; label: string }[] = [
-  { id: 'essential', label: 'Essencial' }, { id: 'high', label: 'Alta' }, { id: 'medium', label: 'Média' },
-  { id: 'low', label: 'Baixa' }, { id: 'optional', label: 'Opcional' },
-];
 const FINAL_WEEKS = [0, 2, 4, 6, 8].map(n => ({ id: String(n), label: n ? `${n} sem.` : 'Sem' }));
 const MINUTES = [30, 45, 60, 90, 120].map(n => ({ id: String(n), label: n < 60 ? `${n} min` : `${n / 60} h`.replace('.5', ',5') }));
 const SHOWN = 6;

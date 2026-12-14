@@ -3,11 +3,13 @@ import { Link } from 'react-router';
 import { addDays } from '../../domain/dates';
 import type { Review, ReviewRating, Subject, Topic } from '../../domain/entities';
 import { accuracy, daysLate, focusList, questionStats, RATING_LABELS, ratingFromQuestions, retrievability } from '../data/memory';
+import { areaFor } from '../data/questions/bank';
 import { useStudyActions } from '../data/study';
 import { useCollection } from '../data/useCollection';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing, Widget } from '../ui/apple';
 import { Button, Help, Priority, Segmented, Sheet, SubjectChip } from '../ui/components';
+import { useOverlays } from '../overlays';
 import { Icon } from '../ui/Icon';
 
 const RATINGS = ([1, 2, 3, 4] as const).map(r => ({ id: String(r) as `${ReviewRating}`, label: RATING_LABELS[r] }));
@@ -36,6 +38,8 @@ export function ReviewSheet({ topic, onClose }: { topic: Topic | null; onClose: 
   const history = (reviews ?? []).filter(r => r.targetId === topic?.id).sort((a, b) => b.at - a.at);
   const lastNotes = history.find(r => r.notes)?.notes;
   const subject = subjects?.find(s => s.id === topic?.subjectId);
+  const { openTreino } = useOverlays();
+  const area = topic ? areaFor(topic.title, subject?.name) : undefined;
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -54,6 +58,12 @@ export function ReviewSheet({ topic, onClose }: { topic: Topic | null; onClose: 
             <span className="rf-muted rf-small">{history.length - 1 > 0 ? `${history.length - 1} revisão(ões) antes` : 'Primeira revisão'}</span>
           </div>
           {lastNotes && <p className="rf-detail-notes"><strong>Da última vez:</strong> {lastNotes}</p>}
+          {area && (
+            <button type="button" className="rf-treino-cta" onClick={() => { openTreino({ title: topic.title, area, topicId: topic.id, subjectId: topic.subjectId }); onClose(); }}>
+              <Icon name="target" size={18} />
+              <span><strong>Sem questões à mão?</strong> Treine 5 do banco do app e o resultado vem preenchido.</span>
+            </button>
+          )}
           <div className="rf-field-row">
             <div className="rf-field"><label htmlFor="rv-correct">Acertos</label><input id="rv-correct" className="rf-input" inputMode="numeric" value={correct} onChange={e => setCorrect(e.target.value.replace(/\D/g, ''))} /></div>
             <div className="rf-field"><label htmlFor="rv-total">Questões</label><input id="rv-total" className="rf-input" inputMode="numeric" value={total} onChange={e => setTotal(e.target.value.replace(/\D/g, ''))} /></div>

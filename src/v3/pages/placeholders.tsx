@@ -296,7 +296,7 @@ export function AjustesPage() {
             <span className="rf-weekday-badge" aria-hidden="true">{SHORT_WEEKDAYS[i]}</span>
             <span className="rf-cell-stack"><span>{name}</span></span>
             <span className="rf-cell-value rf-num">{profile ? formatMinutes(profile.weeklyMinutes[i]) : '…'}</span>
-            <Stepper label={name} value={profile?.weeklyMinutes[i] ?? 0} onChange={v => setMinutes(i, v)} />
+            <Stepper label={name.toLowerCase()} noun={i === 0 || i === 6 ? 'tempo no' : 'tempo na'} value={profile?.weeklyMinutes[i] ?? 0} onChange={v => setMinutes(i, v)} />
           </li>
         ))}
       </InsetGroup>

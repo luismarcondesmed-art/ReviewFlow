@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { Shell } from './Shell';
 import { CronogramaDetailPage, CronogramaPage } from './pages/CronogramaPage';
+import { AgendaPage } from './pages/AgendaPage';
 import { BancoPage } from './pages/BancoPage';
 import { CadernoPage } from './pages/CadernoPage';
 import { EditalPage } from './pages/EditalPage';
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
       { path: 'cronograma', element: <CronogramaPage /> },
       { path: 'cronograma/prontos', element: <PresetsPage /> },
       { path: 'cronograma/edital', element: <EditalPage /> },
+      { path: 'cronograma/agenda', element: <AgendaPage /> },
       { path: 'simulados', element: <SimuladosPage /> },
       { path: 'cronograma/:scheduleId', element: <CronogramaDetailPage /> },
       { path: 'revisar', element: <RevisarPage /> },

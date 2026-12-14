@@ -59,3 +59,10 @@ A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada
 - `Schedule.origin` aceita `edital`. O plano pelo edital é um cronograma comum: cada tema do edital é uma aula com `priority`, data e duração; `extra` guarda `{ kind: "edital", finalWeeks, minutesPerTopic }`. Ids: cronograma `edital-{nome}`, aulas `{disciplina}-{tema}` (gerar de novo com o mesmo nome mantém o que já foi concluído).
 - Reta final: `replayMemory` recebe a data da prova (`Profile.examDate`) e limita a próxima revisão para cair nas 2 semanas antes dela quando o tema não foi revisto nesse período. Continua derivado das revisões: sem campo novo.
 - Sem mudança nas regras do Firestore.
+
+## Etapa 6b (14/12/2026)
+
+- Plano montado do zero: `Schedule` com `origin: "manual"`, id `manual-{nome}-{base36 do instante}`, `blocks` começando vazio. Blocos criados no editor têm id `b-{8 letras}`; aulas, `sourceId` `m-{8 letras}` e id `{cronograma}~{sourceId}`, como nas importadas.
+- Exportar (`scheduleToFile` em `src/domain/schedule/toEntities.ts`) gera o formato de arquivo v1 a partir do cronograma salvo, usando o nome da matéria; importar o arquivo de volta reconstrói as mesmas aulas (teste de ida e volta).
+- Treino: o banco de questões é dado estático do app, não vai para o Firestore. As últimas 80 questões respondidas ficam em `localStorage` (`reviewflow3_treino_recent`) só para variar os blocos. O resultado entra como qualquer bloco de questões, por **Registrar estudo**.
+- Sem mudança nas regras do Firestore.

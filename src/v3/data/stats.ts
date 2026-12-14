@@ -62,3 +62,58 @@ export const overdue = (lessons: Lesson[], today: LocalDate) =>
 export const examScore = (e: Exam) => (e.total > 0 ? Math.round((e.correct / e.total) * 100) : 0);
 
 export const latestExam = (exams: Exam[]) => [...exams].sort((a, b) => b.date.localeCompare(a.date))[0];
+
+/** Rough time for one topic review (questions plus reading the notes); only used to estimate load. */
+export const REVIEW_MINUTES = 10;
+
+export interface AgendaDay {
+  date: LocalDate;
+  lessons: Lesson[];
+  /** Topics whose next review falls on this day (overdue ones count on today). */
+  reviews: number;
+  minutes: number;
+  available: number;
+}
+
+/**
+ * The days of a calendar month laid out Monday-first, padded with the neighbouring months'
+ * days so the grid has whole weeks. Load is planned lesson minutes plus estimated review time.
+ */
+export function agendaMonth(month: string, lessons: Lesson[], dueDates: LocalDate[], today: LocalDate, profile?: Profile): AgendaDay[] {
+  const first = `${month}-01`;
+  const lead = (weekday(first) + 6) % 7;
+  const start = addDays(first, -lead);
+  const next = addDays(`${month}-28`, 4).slice(0, 7);
+  const lastDay = addDays(`${next}-01`, -1);
+  const trail = (7 - ((weekday(lastDay) + 6) % 7) - 1) % 7;
+  const end = addDays(lastDay, trail);
+
+  const byDate = new Map<LocalDate, Lesson[]>();
+  for (const l of lessons) if (l.date) byDate.set(l.date, [...(byDate.get(l.date) ?? []), l]);
+  const reviewsOn = new Map<LocalDate, number>();
+  for (const d of dueDates) {
+    const day = d < today ? today : d;
+    reviewsOn.set(day, (reviewsOn.get(day) ?? 0) + 1);
+  }
+
+  const days: AgendaDay[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    const own = (byDate.get(d) ?? []).sort((a, b) => a.order - b.order);
+    const reviews = reviewsOn.get(d) ?? 0;
+    const pending = own.filter(l => l.status !== 'done');
+    days.push({
+      date: d, lessons: own, reviews,
+      minutes: pending.reduce((sum, l) => sum + (l.durationMinutes ?? 0), 0) + reviews * REVIEW_MINUTES,
+      available: availableOn(d, profile),
+    });
+  }
+  return days;
+}
+
+/** "light" up to 80% of the time available, "full" up to 110%, then "over"; "off" when nothing is planned. */
+export function loadLevel(day: Pick<AgendaDay, 'minutes' | 'available'>): 'off' | 'light' | 'full' | 'over' {
+  if (day.minutes <= 0) return 'off';
+  if (day.available <= 0) return 'over';
+  const ratio = day.minutes / day.available;
+  return ratio <= 0.8 ? 'light' : ratio <= 1.1 ? 'full' : 'over';
+}
