@@ -1,17 +1,21 @@
-import { useNavigate } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
-import type { Lesson, Subject } from '../../domain/entities';
-import { PRIORITIES } from '../../domain/schedule/format';
-import { focusList } from '../data/memory';
+import { DEFAULT_GOALS, type Lesson, type Subject } from '../../domain/entities';
+import { PRIORITIES, type SchedulePriority } from '../../domain/schedule/format';
+import { accuracy, focusList, questionStats } from '../data/memory';
+import { bestStreak, pace, pickNow, questionsBetween, questionsByDay, reviewForecast } from '../data/plan';
+import { activeDays, availableOn, currentWeek, minutesOn, overdue, streak } from '../data/stats';
+import { clock, startTimer, stopTimer, useElapsed, useTimer } from '../data/timer';
 import { useCollection } from '../data/useCollection';
 import { useLessonActions } from '../data/useLessonActions';
 import { useProfile } from '../data/useProfile';
-import { activeDays, availableOn, currentWeek, examScore, latestExam, minutesOn, overdue, streak, upcomingLoad } from '../data/stats';
 import { useToday } from '../data/useToday';
 import { useOverlays } from '../overlays';
 import { InsetGroup, LargeTitle, SwipeRow } from '../ui/apple';
-import { Button, formatMinutes, Help, Priority, Skeleton, SubjectChip } from '../ui/components';
+import { Button, formatMinutes, Help, Priority, Skeleton, SubjectChip, subjectColour } from '../ui/components';
 import { Icon } from '../ui/Icon';
+import { ReviewSheet, useReviewSheet } from './RevisarPage';
 
 const priorityRank = (l: Lesson) => (l.priority ? PRIORITIES.indexOf(l.priority) : PRIORITIES.indexOf('medium'));
 
@@ -19,13 +23,6 @@ const priorityRank = (l: Lesson) => (l.priority ? PRIORITIES.indexOf(l.priority)
 export function sortForToday(lessons: Lesson[]) {
   return [...lessons].sort((a, b) =>
     Number(a.status === 'done') - Number(b.status === 'done') || priorityRank(a) - priorityRank(b) || a.order - b.order);
-}
-
-const WEEK_LETTERS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
-
-function greeting() {
-  const h = new Date().getHours();
-  return h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
 const shortDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace(/[.,]/g, '');
@@ -64,115 +61,384 @@ export function LessonRow({ lesson, subject, showDate }: { lesson: Lesson; subje
   );
 }
 
-export function HojePage() {
+const IMPORTANCE: Record<SchedulePriority, number> = { essential: 1, high: 0.78, medium: 0.5, low: 0.25, optional: 0.08 };
+const num = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const longDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', '');
+const delta = (now: number, before: number, unit = '') => {
+  const d = Math.round(now - before);
+  return d === 0 ? 'igual à anterior' : `${d > 0 ? '+' : '−'}${Math.abs(d)}${unit} que a anterior`;
+};
+
+/** "Agora": the single most useful thing to do, with the focus timer. */
+function NowCard({ today, short, setShort }: { today: string; short: boolean; setShort: (v: boolean) => void }) {
   const navigate = useNavigate();
+  const { openLog, openLesson } = useOverlays();
+  const actions = useLessonActions();
+  const timer = useTimer();
+  const elapsed = useElapsed(timer);
+  const topics = useCollection('topics');
+  const reviews = useCollection('reviews') ?? [];
+  const lessons = useCollection('lessons');
+  const subjects = useCollection('subjects');
+  if (!topics || !lessons) return <section className="rf-now rf-span-2"><Skeleton lines={3} /></section>;
+
+  const subjectName = (id?: string) => subjects?.find(s => s.id === id)?.name ?? id ?? '';
+  const stop = () => {
+    const done = stopTimer();
+    if (done) openLog({ kind: done.kind, topicId: done.topicId, lessonId: done.lessonId, subjectId: done.subjectId, minutes: done.minutes });
+  };
+
+  if (timer) {
+    return (
+      <section className="rf-now rf-span-2" aria-labelledby="now-title">
+        <div className="rf-now-main">
+          <p className="rf-now-eyebrow">ESTUDANDO AGORA</p>
+          <p id="now-title" className="rf-now-title">{timer.label}</p>
+          <p className="rf-now-sub">{subjectName(timer.subjectId)}</p>
+        </div>
+        <div className="rf-now-timer">
+          <span className="rf-num" role="timer" aria-live="off">{clock(elapsed)}</span>
+          <button type="button" className="rf-now-play" aria-label="Parar e registrar" onClick={stop}><Icon name="check" size={24} /></button>
+        </div>
+        <div className="rf-now-links">
+          <button type="button" onClick={stop}>Parar e registrar</button>
+          <button type="button" onClick={() => stopTimer()}>Descartar</button>
+        </div>
+      </section>
+    );
+  }
+
+  const todays = sortForToday(lessons.filter(l => l.date === today));
+  const now = pickNow(topics, todays, today, short);
+  const stats = questionStats(topics, reviews);
+
+  if (now.kind === 'none') {
+    return (
+      <section className="rf-now rf-span-2" aria-labelledby="now-title">
+        <div className="rf-now-main">
+          <p className="rf-now-eyebrow">AGORA</p>
+          <p id="now-title" className="rf-now-title">Tudo em dia.</p>
+          <p className="rf-now-sub">Sem revisões pendentes nem aulas para hoje. Faça um bloco de questões ou adiante uma aula.</p>
+        </div>
+        <div className="rf-now-links">
+          <button type="button" onClick={() => openLog({ kind: 'questions' })}>Registrar estudo</button>
+          <button type="button" onClick={() => navigate('/cronograma')}>Abrir o plano</button>
+        </div>
+      </section>
+    );
+  }
+
+  if (now.kind === 'lesson') {
+    const l = now.lesson;
+    return (
+      <section className="rf-now rf-span-2" aria-labelledby="now-title">
+        <div className="rf-now-main">
+          <p className="rf-now-eyebrow">AGORA · AULA DO DIA</p>
+          <p id="now-title" className="rf-now-title">{l.title}</p>
+          <p className="rf-now-sub">{subjectName(l.subjectId)}</p>
+          <div className="rf-now-chips"><span>{formatMinutes(now.minutes)}</span>{l.priority && <span><Priority value={l.priority} /></span>}</div>
+        </div>
+        <div className="rf-now-timer">
+          <span className="rf-num">00:00</span>
+          <button type="button" className="rf-now-play" aria-label="Começar a aula" onClick={() => startTimer({ label: l.title, lessonId: l.id, subjectId: l.subjectId, kind: 'theory' })}>
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
+          </button>
+        </div>
+        <div className="rf-now-links">
+          <button type="button" onClick={() => actions.complete(l)}>Concluir aula</button>
+          <button type="button" onClick={() => openLesson(l.id)}>Detalhes</button>
+          <button type="button" onClick={() => setShort(!short)}>{short ? 'Tenho tempo' : 'Tenho só 30 min'}</button>
+          <button type="button" onClick={() => actions.postpone(l)}>Adiar para amanhã</button>
+        </div>
+      </section>
+    );
+  }
+
+  const t = now.topic;
+  const score = stats.byTopic.get(t.id);
+  const acc = score ? accuracy(score) : undefined;
+  const lastNotes = [...reviews].filter(r => r.targetId === t.id && r.notes).sort((a, b) => b.at - a.at)[0]?.notes;
+  const meta = [subjectName(t.subjectId), now.late > 0 ? `atrasada ${now.late} dia${now.late > 1 ? 's' : ''}` : 'para hoje', acc !== undefined ? `acerto anterior ${Math.round(acc * 100)}%` : ''].filter(Boolean);
+  return (
+    <section className="rf-now rf-span-2" aria-labelledby="now-title">
+      <div className="rf-now-main">
+        <p className="rf-now-eyebrow">AGORA · REVISÃO COM QUESTÕES</p>
+        <p id="now-title" className="rf-now-title">{t.title}</p>
+        <p className="rf-now-sub">{meta.join(' · ')}</p>
+        <div className="rf-now-chips">
+          <span>{now.minutes} min</span><span>{now.questions} questões</span>
+          {lastNotes && <span className="rf-now-note">Da última vez: {lastNotes}</span>}
+        </div>
+      </div>
+      <div className="rf-now-timer">
+        <span className="rf-num">00:00</span>
+        <button type="button" className="rf-now-play" aria-label="Começar sessão" onClick={() => startTimer({ label: t.title, topicId: t.id, subjectId: t.subjectId, kind: 'questions' })}>
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
+        </button>
+      </div>
+      <div className="rf-now-links">
+        <button type="button" onClick={() => setShort(!short)}>{short ? 'Tenho tempo' : 'Tenho só 30 min'}</button>
+        <button type="button" onClick={() => openLog({ kind: 'questions', topicId: t.id })}>Registrar sem cronômetro</button>
+        <button type="button" onClick={() => navigate('/revisar')}>Escolher outro</button>
+      </div>
+    </section>
+  );
+}
+
+function PaceCard({ today }: { today: string }) {
+  const profile = useProfile()?.profile;
+  const lessons = useCollection('lessons') ?? [];
+  const p = pace(lessons, today, profile?.examDate);
+  const share = p.total ? Math.round((p.seen / p.total) * 100) : 0;
+  if (p.status === 'no-goal') {
+    return (
+      <section className="rf-card rf-pace" aria-labelledby="pace-title">
+        <h2 id="pace-title" className="rf-card-title">Ritmo até a prova</h2>
+        <p className="rf-pace-empty">Diga a data da prova e o app mostra se o seu ritmo dá conta do conteúdo.</p>
+        <Link to="/ajustes#objetivo" className="rf-btn rf-btn-primary" viewTransition>Definir objetivo</Link>
+      </section>
+    );
+  }
+  const message = p.status === 'done' ? 'Todo o conteúdo foi visto. Foque em questões e revisões.'
+    : p.status === 'late' ? 'A data da prova já passou. Atualize o objetivo em Ajustes.'
+    : p.status === 'ahead' ? 'No ritmo. Mantendo assim, você termina antes da prova.'
+    : p.current >= (p.needed ?? 0) * 0.7
+      ? `Um pouco atrás. ${Math.max(1, Math.ceil((p.needed ?? 0) - p.current))} aula(s) a mais por semana recuperam o ritmo.`
+      : `Bem atrás do necessário. Para fechar o conteúdo, aumente o tempo de estudo, priorize os temas essenciais ou reveja a data em Ajustes.`;
+  return (
+    <section className="rf-card rf-pace" aria-labelledby="pace-title">
+      <h2 id="pace-title" className="rf-card-title">Ritmo até a prova</h2>
+      <div className="rf-pace-head">
+        <div className="rf-pace-ring" style={{ background: `conic-gradient(var(--accent) 0 ${share}%, var(--surface-2) ${share}% 100%)` }} role="img" aria-label={`${share}% do conteúdo visto`}>
+          <span className="rf-num">{share}%</span>
+        </div>
+        <div>
+          <p className="rf-pace-days rf-num">{p.daysLeft !== undefined && p.daysLeft > 0 ? `${p.daysLeft} dias` : '—'}</p>
+          <p className="rf-muted rf-small">{profile?.examDate ? `até ${longDate(profile.examDate)}` : ''} · {p.seen} de {p.total} aulas</p>
+        </div>
+      </div>
+      {p.needed !== undefined && p.status !== 'done' && (
+        <dl className="rf-pace-rows">
+          <div><dt>Necessário</dt><dd className="rf-num">{num(p.needed)} aulas/semana</dd></div>
+          <div><dt>Seu ritmo (4 sem.)</dt><dd className="rf-num" data-tone={p.status === 'ahead' ? 'ok' : 'warn'}>{num(p.current)} aulas/semana</dd></div>
+        </dl>
+      )}
+      <p className="rf-pace-note" data-tone={p.status === 'ahead' || p.status === 'done' ? 'ok' : 'warn'}>{message}</p>
+    </section>
+  );
+}
+
+function GoalsCard({ today }: { today: string }) {
+  const profile = useProfile()?.profile;
+  const lessons = useCollection('lessons') ?? [];
+  const topics = useCollection('topics') ?? [];
+  const reviews = useCollection('reviews') ?? [];
+  const sessions = useCollection('sessions') ?? [];
+  const goals = { ...DEFAULT_GOALS, ...profile?.goals };
+  const reviewsDone = reviews.filter(r => r.date === today && r.targetKind === 'topic' && !r.id.endsWith('~0')).length;
+  const due = topics.filter(t => t.memory && t.memory.dueAt <= today).length;
+  const questions = questionsByDay(reviews, sessions).get(today)?.total ?? 0;
+  const minutes = minutesOn(today, { lessons, sessions });
+  const available = availableOn(today, profile);
+  const startOfDay = new Date(`${today}T00:00:00`).getTime();
+  const newTopics = lessons.filter(l => l.status === 'done' && (l.doneAt ?? 0) >= startOfDay).length
+    + topics.filter(t => t.lessonIds.length === 0 && t.createdAt >= startOfDay).length;
+  const items = [
+    { label: `${due + reviewsDone} revisões`, value: reviewsDone, target: due + reviewsDone, text: `${reviewsDone}/${due + reviewsDone}` },
+    { label: `${goals.newTopics} tema(s) novo(s)`, value: newTopics, target: goals.newTopics, text: `${newTopics}/${goals.newTopics}` },
+    { label: `${goals.questions} questões`, value: questions, target: goals.questions, text: `${questions}/${goals.questions}` },
+    { label: `${formatMinutes(available)} de estudo`, value: minutes, target: available, text: formatMinutes(minutes) },
+  ].filter(g => g.target > 0);
+  const done = items.filter(g => g.value >= g.target).length;
+  return (
+    <section className="rf-card" aria-labelledby="goals-title">
+      <div className="rf-card-head"><h2 id="goals-title" className="rf-card-title">Metas de hoje</h2><strong className="rf-num">{done} de {items.length}</strong></div>
+      <div className="rf-meter rf-meter-lg" aria-hidden="true"><span style={{ inlineSize: `${items.length ? (done / items.length) * 100 : 0}%` }} /></div>
+      {items.length === 0 ? <p className="rf-muted rf-small">Defina metas em Ajustes → Objetivo.</p> : (
+        <ul className="rf-goals">
+          {items.map(g => {
+            const ok = g.value >= g.target;
+            return (
+              <li key={g.label} data-done={ok}>
+                <span className="rf-goal-check" aria-hidden="true">{ok ? <Icon name="check" size={13} /> : null}</span>
+                <span>{g.label}</span>
+                <span className="rf-num">{ok ? 'feito' : g.text}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ReviewsCard({ today, onOpen }: { today: string; onOpen: (id: string) => void }) {
+  const topics = useCollection('topics') ?? [];
+  const subjects = useCollection('subjects');
+  const due = topics.filter(t => t.memory && t.memory.dueAt <= today).sort((a, b) => (a.memory?.dueAt ?? '').localeCompare(b.memory?.dueAt ?? ''));
+  const colour = (id: string) => subjects?.find(s => s.id === id)?.color;
+  return (
+    <section className="rf-card" aria-labelledby="due-title">
+      <div className="rf-card-head"><h2 id="due-title" className="rf-card-title">Revisões de hoje</h2><Link to="/revisar" className="rf-card-link" viewTransition>{due.length ? `Ver as ${due.length}` : 'Abrir'}</Link></div>
+      {due.length === 0 ? <p className="rf-muted rf-small">Nenhuma revisão pendente. As aulas concluídas entram aqui no dia certo.</p> : (
+        <ul className="rf-mini-list">
+          {due.slice(0, 5).map(t => {
+            const late = t.memory && t.memory.dueAt < today ? Math.round((Date.parse(`${today}T12:00:00`) - Date.parse(`${t.memory.dueAt}T12:00:00`)) / 86_400_000) : 0;
+            return (
+              <li key={t.id}>
+                <button type="button" onClick={() => onOpen(t.id)} aria-label={`Revisar ${t.title}`}>
+                  <span className="rf-dot" style={{ background: subjectColour(t.subjectId, colour(t.subjectId)) }} aria-hidden="true" />
+                  <span className="rf-mini-title">{t.title}</span>
+                  <span className="rf-mini-meta" data-late={late > 0}>{late > 0 ? `${late} dia${late > 1 ? 's' : ''}` : 'hoje'}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function FocusCard({ today, onOpen }: { today: string; onOpen: (id: string) => void }) {
+  const topics = useCollection('topics') ?? [];
+  const reviews = useCollection('reviews') ?? [];
+  const stats = questionStats(topics, reviews);
+  const dots = topics.map(t => ({ t, s: stats.byTopic.get(t.id) })).filter(d => d.s && d.s.total >= 5)
+    .map(d => ({ id: d.t.id, title: d.t.title, acc: accuracy(d.s ?? { correct: 0, total: 0 }) ?? 0, imp: IMPORTANCE[d.t.priority ?? 'medium'] }));
+  const focus = focusList(topics, reviews, today, 2);
+  return (
+    <section className="rf-card" aria-labelledby="focus-title">
+      <div className="rf-card-head">
+        <h2 id="focus-title" className="rf-card-title">Onde focar</h2>
+        <Help title="onde focar"><p>Cada ponto é um tema com 5 ou mais questões. Para cima, mais importante na prova; para a esquerda, menos acerto. O canto vermelho é onde uma revisão rende mais.</p></Help>
+      </div>
+      <div className="rf-matrix" role="img" aria-label={dots.length ? `${dots.filter(d => d.acc < 0.7 && d.imp >= 0.5).length} tema(s) importantes com acerto abaixo de 70%` : 'Sem dados ainda'}>
+        <span className="rf-matrix-hot">cai muito · erro muito</span>
+        <span>cai muito · vou bem</span>
+        <span>cai pouco · erro</span>
+        <span>cai pouco · vou bem</span>
+        {dots.slice(0, 60).map(d => (
+          <i key={d.id} title={`${d.title}: ${Math.round(d.acc * 100)}%`} data-hot={d.acc < 0.7 && d.imp >= 0.5}
+            style={{ insetInlineStart: `calc(${Math.min(94, Math.max(3, d.acc * 100))}% - 5px)`, insetBlockStart: `calc(${Math.min(92, Math.max(4, (1 - d.imp) * 100))}% - 5px)` }} />
+        ))}
+      </div>
+      {focus.length ? (
+        <ul className="rf-mini-list">
+          {focus.map(f => (
+            <li key={f.topic.id}>
+              <button type="button" onClick={() => onOpen(f.topic.id)}>
+                <span className="rf-mini-title">{f.topic.title}</span>
+                <span className="rf-mini-meta" data-late="true">{f.reasons[0]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="rf-muted rf-small">Registre questões nas revisões e os temas fracos aparecem aqui.</p>}
+    </section>
+  );
+}
+
+function WeekNumbers({ today }: { today: string }) {
+  const profile = useProfile()?.profile;
+  const lessons = useCollection('lessons') ?? [];
+  const sessions = useCollection('sessions') ?? [];
+  const reviews = useCollection('reviews') ?? [];
+  const goals = { ...DEFAULT_GOALS, ...profile?.goals };
+  const week = currentWeek(today);
+  const lastWeek = week.map(d => addDays(d, -7));
+  const mins = (days: string[]) => days.reduce((sum, d) => sum + minutesOn(d, { lessons, sessions }), 0);
+  const byDay = questionsByDay(reviews, sessions);
+  const qWeek = questionsBetween(byDay, week[0], today);
+  const month = questionsBetween(byDay, addDays(today, -29), today);
+  const prevMonth = questionsBetween(byDay, addDays(today, -59), addDays(today, -30));
+  const acc = accuracy(month);
+  const prevAcc = accuracy(prevMonth);
+  const days = activeDays({ lessons, sessions, reviews });
+  const cards = [
+    { label: 'Horas · semana', value: formatMinutes(mins(week)), note: delta(mins(week) / 60, mins(lastWeek) / 60, ' h').replace(/\.\d+/, ''), up: mins(week) >= mins(lastWeek) },
+    { label: 'Questões · semana', value: String(qWeek.total), note: `meta ${goals.questions * 7}`, up: undefined },
+    { label: 'Acerto · 30 dias', value: acc === undefined ? '—' : `${Math.round(acc * 100)}%`, note: acc !== undefined && prevAcc !== undefined ? delta(acc * 100, prevAcc * 100, ' pontos') : `${month.total} questões`, up: acc !== undefined && prevAcc !== undefined ? acc >= prevAcc : undefined },
+    { label: 'Sequência', value: `${streak(days, today)} ${streak(days, today) === 1 ? 'dia' : 'dias'}`, note: `recorde: ${bestStreak(days)}`, up: undefined },
+  ];
+  return (
+    <section className="rf-kpis rf-span-3" aria-label="Números da semana">
+      {cards.map(c => (
+        <div key={c.label} className="rf-kpi">
+          <p className="rf-kpi-label">{c.label}</p>
+          <p className="rf-kpi-value rf-num">{c.value}</p>
+          <p className="rf-kpi-note" data-up={c.up}>{c.note}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ForecastCard({ today }: { today: string }) {
+  const profile = useProfile()?.profile;
+  const topics = useCollection('topics') ?? [];
+  const limit = { ...DEFAULT_GOALS, ...profile?.goals }.reviewLimit;
+  const days = reviewForecast(topics, today, 14);
+  const max = Math.max(limit * 1.15, ...days.map(d => d.count), 1);
+  const over = days.filter(d => d.count > limit);
+  const label = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace(/[.,]/g, '');
+  return (
+    <section className="rf-card rf-span-3" aria-labelledby="forecast-title">
+      <div className="rf-card-head"><h2 id="forecast-title" className="rf-card-title">Revisões nos próximos 14 dias</h2><span className="rf-muted rf-small">limite diário: {limit}</span></div>
+      <div className="rf-forecast" role="img" aria-label={days.map(d => `${label(d.date)}: ${d.count}`).join('; ')}>
+        <i className="rf-forecast-limit" style={{ insetBlockEnd: `calc(${(limit / max) * 100}% + 1.1rem)` }} aria-hidden="true" />
+        {days.map(d => (
+          <div key={d.date} data-over={d.count > limit} data-today={d.date === today}>
+            <span className="rf-num">{d.count || ''}</span>
+            <b style={{ blockSize: `${(d.count / max) * 100}%` }} />
+            <small>{d.date === today ? 'hoje' : label(d.date)}</small>
+          </div>
+        ))}
+      </div>
+      <p className="rf-muted rf-small">
+        {over.length ? `${label(over[0].date)} passa do limite (${over[0].count} revisões). Adiante algumas nos dias anteriores pela aba Revisar.`
+          : topics.length ? 'Carga dentro do limite. As revisões vêm do FSRS-7, tema a tema.' : 'Conclua aulas para ver a previsão de revisões.'}
+      </p>
+    </section>
+  );
+}
+
+export function HojePage() {
   const today = useToday();
   const actions = useLessonActions();
-  const { openLesson } = useOverlays();
   const lessons = useCollection('lessons');
   const subjects = useCollection('subjects');
   const topics = useCollection('topics');
-  const sessions = useCollection('sessions');
-  const reviews = useCollection('reviews');
-  const exams = useCollection('exams');
-  const profile = useProfile()?.profile;
+  const sheet = useReviewSheet();
+  const [short, setShort] = useState(false);
 
   const subjectById = new Map<string, Subject>(subjects?.map(s => [s.id, s]));
   const todays = lessons ? sortForToday(lessons.filter(l => l.date === today)) : undefined;
-  const next = todays?.find(l => l.status !== 'done');
   const late = lessons ? overdue(lessons, today) : [];
-  const upcoming = (lessons ?? [])
-    .filter(l => l.status === 'pending' && l.date && l.date > today && l.date <= addDays(today, 7))
-    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.order - b.order)
-    .slice(0, 6);
-
-  const activity = { lessons: lessons ?? [], sessions: sessions ?? [], reviews: reviews ?? [] };
-  const days = activeDays(activity);
-  const week = currentWeek(today);
-  const studiedToday = minutesOn(today, activity);
-  const available = availableOn(today, profile);
-  const weekMinutes = week.reduce((sum, d) => sum + minutesOn(d, activity), 0);
-  const weekGoal = profile ? profile.weeklyMinutes.reduce((a, b) => a + b, 0) : 0;
-  const dueTopics = topics?.filter(t => t.memory && t.memory.dueAt <= today).length ?? 0;
-  // The automatic first study of a completed lesson (id ending in ~0) is not a review.
-  const reviewsToday = reviews?.filter(r => r.date === today && !r.id.endsWith('~0')).length ?? 0;
-  const load = lessons ? upcomingLoad(lessons, today) : [];
-  // Without durations (ready-made schedules have none) the chart counts lessons instead of minutes.
-  const byCount = load.every(d => d.planned === 0) && load.some(d => d.count > 0);
-  const loadValue = (d: (typeof load)[number]) => (byCount ? d.count : d.planned);
-  const maxLoad = byCount
-    ? Math.max(1, ...load.map(d => d.count))
-    : Math.max(60, ...load.map(d => Math.max(d.planned, availableOn(d.date, profile))));
-  const exam = exams && exams.length ? latestExam(exams) : undefined;
   const lessonsDone = todays?.filter(l => l.status === 'done').length ?? 0;
-
+  const openTopic = (id: string) => sheet.open(topics?.find(t => t.id === id) ?? null);
   const dateLabel = new Date(`${today}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const pct = (v: number, goal: number) => (goal > 0 ? Math.min(100, (v / goal) * 100) : 0);
-  const streakDays = streak(days, today);
-
-  // Subjects marked as hard in recent mock exams: a first hint of where to focus.
-  const hardCount = new Map<string, number>();
-  for (const e of [...(exams ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)) {
-    for (const id of e.subjectIds ?? []) hardCount.set(id, (hardCount.get(id) ?? 0) + 1);
-  }
-  const examFocus = [...hardCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const topicFocus = focusList(topics ?? [], reviews ?? [], today, 3);
-
-  const dayStats = [
-    { label: 'Aulas', text: `${lessonsDone} de ${todays?.length ?? 0}`, value: pct(lessonsDone, todays?.length ?? 0), colour: 'var(--ring-1)' },
-    { label: 'Tempo', text: `${formatMinutes(studiedToday)} de ${formatMinutes(available)}`, value: pct(studiedToday, available), colour: 'var(--ring-2)' },
-    { label: 'Revisões', text: `${reviewsToday} de ${dueTopics + reviewsToday}`, value: pct(reviewsToday, dueTopics + reviewsToday), colour: 'var(--ring-3)' },
-  ];
 
   return (
     <div className="rf-page rf-today">
-      <LargeTitle title="Hoje" eyebrow={dateLabel}>
-        <p className="rf-subtitle">{greeting()}{profile?.name ? `, ${profile.name}` : ''}.</p>
-      </LargeTitle>
+      <LargeTitle title="Hoje" eyebrow={dateLabel} />
 
-      <div className="rf-today-grid">
-        <div className="rf-today-main">
-          {todays === undefined ? (
-            <section className="rf-widget"><Skeleton lines={3} /></section>
-          ) : next ? (
-            <section className="rf-widget rf-next" aria-labelledby="next-title">
-              <span className="rf-widget-title"><Icon name="sparkles" size={15} /> Próximo</span>
-              <p id="next-title" className="rf-next-title">{next.title}</p>
-              <div className="rf-cell-meta">
-                <SubjectChip id={next.subjectId} name={subjectById.get(next.subjectId)?.name ?? next.subjectId} colour={subjectById.get(next.subjectId)?.color} />
-                {next.durationMinutes ? <span className="rf-num rf-muted">{formatMinutes(next.durationMinutes)}</span> : null}
-                <Priority value={next.priority} />
-              </div>
-              <div className="rf-next-actions">
-                <Button variant="primary" icon="check" onClick={() => actions.complete(next)}>Concluir</Button>
-                <Button icon="forward" onClick={() => actions.postpone(next)}>Adiar</Button>
-                <Button variant="ghost" onClick={() => openLesson(next.id)}>Detalhes</Button>
-              </div>
-            </section>
-          ) : (
-            <section className="rf-widget rf-next" aria-label="Próximo">
-              <span className="rf-widget-title"><Icon name="sparkles" size={15} /> Próximo</span>
-              <p className="rf-next-title">{todays.length ? 'Tudo feito por hoje.' : 'Dia livre no cronograma.'}</p>
-              <p className="rf-muted">
-                {todays.length ? 'Bom trabalho. Aproveite para adiantar a próxima aula.' : upcoming.length ? 'Que tal adiantar uma das próximas aulas?' : 'Importe ou monte um cronograma para encher o seu dia.'}
-              </p>
-              <div className="rf-next-actions">
-                {upcoming[0]
-                  ? <Button variant="primary" icon="arrowRight" onClick={() => openLesson(upcoming[0].id)}>Adiantar a próxima aula</Button>
-                  : <Button variant="primary" icon="calendar" onClick={() => navigate('/cronograma')}>Abrir cronograma</Button>}
-              </div>
-            </section>
-          )}
+      <div className="rf-dash">
+        <NowCard today={today} short={short} setShort={setShort} />
+        <PaceCard today={today} />
+        <GoalsCard today={today} />
+        <ReviewsCard today={today} onOpen={openTopic} />
+        <FocusCard today={today} onOpen={openTopic} />
 
+        <div className="rf-dash-lessons rf-span-3">
           {late.length > 0 && (
             <InsetGroup
-              id="atrasadas-title" title="Atrasadas"
+              id="atrasadas-title" title="Aulas atrasadas"
               trailing={<Button variant="ghost" onClick={() => { for (const l of late) actions.postpone(l); }}>Passar para amanhã</Button>}
             >
               {late.slice(0, 5).map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} showDate />)}
             </InsetGroup>
           )}
-
           <InsetGroup
             id="aulas-title" title="Aulas do dia"
             trailing={todays && todays.length > 0 ? <span className="rf-count">{lessonsDone}/{todays.length}</span> : undefined}
@@ -182,98 +448,13 @@ export function HojePage() {
               : todays.length === 0 ? <li className="rf-cell rf-cell-empty">Nenhuma aula marcada para hoje.</li>
               : todays.map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} />)}
           </InsetGroup>
-
-          {upcoming.length > 0 && (
-            <InsetGroup id="proximas-title" title="Próximas aulas">
-              {upcoming.map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} showDate />)}
-            </InsetGroup>
-          )}
         </div>
 
-        <aside className="rf-today-side" aria-label="Resumo">
-          <section className="rf-widget" aria-labelledby="dia-title">
-            <span className="rf-widget-title" id="dia-title"><Icon name="today" size={15} /> Seu dia</span>
-            <dl className="rf-stat-bars">
-              {dayStats.map(d => (
-                <div key={d.label}>
-                  <dt>{d.label}</dt>
-                  <dd className="rf-num">{d.text}</dd>
-                  <div className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${d.value}%`, background: d.colour }} /></div>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section className="rf-widget" aria-labelledby="semana-title">
-            <span className="rf-widget-title" id="semana-title"><Icon name="flame" size={15} /> Semana</span>
-            <div className="rf-week-row">
-              <p className="rf-widget-number rf-num" title={`Sequência de ${streakDays} dia(s)`}>{streakDays}<small> {streakDays === 1 ? 'dia' : 'dias'} seguidos</small></p>
-            </div>
-            <div className="rf-week-dots" aria-hidden="true">
-              {week.map((d, i) => <span key={d} data-on={days.has(d)} data-today={d === today}>{WEEK_LETTERS[i]}</span>)}
-            </div>
-            <div className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${pct(weekMinutes, weekGoal)}%` }} /></div>
-            <p className="rf-widget-caption">{formatMinutes(weekMinutes)} de {formatMinutes(weekGoal)} na semana</p>
-          </section>
-
-          <section className="rf-widget" aria-labelledby="carga-title">
-            <span className="rf-widget-title" id="carga-title">
-              <Icon name="chart" size={15} /> Próximos 7 dias
-              <Help title="carga dos próximos dias">
-                <p>A barra é o tempo das aulas marcadas (ou o número de aulas, quando elas não têm duração); a linha é o tempo que você reservou para aquele dia em Ajustes.</p>
-                <p>Dias acima da linha estão cheios: adie algo para equilibrar.</p>
-              </Help>
-            </span>
-            <div className="rf-load-chart">
-              {load.map(d => {
-                const cap = availableOn(d.date, profile);
-                const over = !byCount && d.planned > cap;
-                return (
-                  <div key={d.date} className="rf-load-day" data-over={over} data-today={d.date === today}>
-                    <div className="rf-load-col" title={byCount ? `${d.count} aula(s)` : `${formatMinutes(d.planned)} de ${formatMinutes(cap)}`}>
-                      {!byCount && <i className="rf-load-cap" style={{ insetBlockEnd: `${(cap / maxLoad) * 100}%` }} />}
-                      <span style={{ blockSize: `${(loadValue(d) / maxLoad) * 100}%` }} />
-                    </div>
-                    <small>{d.date === today ? 'hoje' : shortDate(d.date).split(' ')[0]}</small>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="rf-widget" aria-labelledby="desempenho-title">
-            <span className="rf-widget-title" id="desempenho-title"><Icon name="target" size={15} /> Desempenho</span>
-            <button type="button" className="rf-side-link" onClick={() => navigate('/revisar')}>
-              <span>Revisões pendentes</span><strong className="rf-num">{dueTopics}</strong>
-            </button>
-            <button type="button" className="rf-side-link" onClick={() => navigate('/simulados')} aria-label={exam ? `Último simulado: ${examScore(exam)}%` : 'Simulados'}>
-              <span>Último simulado</span><strong className="rf-num">{exam ? `${examScore(exam)}%` : '—'}</strong>
-            </button>
-            {topicFocus.length > 0 ? (
-              <div className="rf-focus">
-                <small>Onde focar</small>
-                <ul className="rf-focus-list">
-                  {topicFocus.map(f => (
-                    <li key={f.topic.id}>
-                      <button type="button" onClick={() => navigate('/revisar')}>
-                        <span>{f.topic.title}</span>
-                        <small>{f.reasons.slice(0, 2).join(' · ')}</small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : examFocus.length > 0 && (
-              <div className="rf-focus">
-                <small>Onde focar</small>
-                <div className="rf-cell-meta">
-                  {examFocus.map(([id]) => <SubjectChip key={id} id={id} name={subjectById.get(id)?.name ?? id} colour={subjectById.get(id)?.color} />)}
-                </div>
-              </div>
-            )}
-          </section>
-        </aside>
+        <WeekNumbers today={today} />
+        <ForecastCard today={today} />
       </div>
+
+      <ReviewSheet key={sheet.topic?.id ?? 'none'} topic={sheet.topic} onClose={sheet.close} />
     </div>
   );
 }

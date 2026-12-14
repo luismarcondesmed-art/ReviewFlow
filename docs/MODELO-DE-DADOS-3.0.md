@@ -44,3 +44,12 @@ A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada
 - `Review.notes` (opcional): caderno de erros da revisão.
 - Tema criado a partir de uma aula: id `t~{id da aula}`; o estudo inicial é a revisão `t~{id da aula}~0` com nota Bom e sem questões (não entra nas estatísticas de acerto).
 - Campos novos são opcionais: não exigem migração nem mudança nas regras do Firestore.
+
+## Etapa 5b (14/12/2026)
+
+- `Profile.examName` e `Profile.goals` (`{ questions, newTopics, reviewLimit }`, padrão 30 / 1 / 30): objetivo e metas do dia. A data continua em `Profile.examDate`.
+- `StudySession.kind` aceita `questions` e `theory`; campos opcionais `questions` (`{ correct, total }`), `errors`, `notes` e `reviewId`. Quando o registro também gera uma revisão, `reviewId` aponta para ela e as questões contam uma vez só (na revisão).
+- `Review.errors` (opcional): contagem por motivo (`unknown` não sabia, `confused` confundi, `careless` desatenção, `reading` interpretação).
+- O cronômetro em andamento fica no `localStorage` (`reviewflow3_timer`), só no aparelho; ao parar, abre o Registrar estudo com os minutos.
+- Aparência (`reviewflow3_appearance`) passa à versão 2: fonte `sans` e cor `azul` como padrão; tema e tamanho do texto salvos continuam valendo.
+- Tudo opcional: sem migração e sem mudança nas regras do Firestore (`sessions` já estava liberada).

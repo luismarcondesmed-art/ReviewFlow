@@ -29,11 +29,28 @@ export interface MemoryState {
   lastReviewAt?: LocalDate;
 }
 
+export interface DailyGoals {
+  questions: number;
+  newTopics: number;
+  /** Reviews per day above which the forecast warns. */
+  reviewLimit: number;
+}
+
+export const DEFAULT_GOALS: DailyGoals = { questions: 30, newTopics: 1, reviewLimit: 30 };
+
+/** Why a question was missed: content gap or exam technique call for different fixes. */
+export type ErrorReason = 'unknown' | 'confused' | 'careless' | 'reading';
+export type ErrorCounts = Partial<Record<ErrorReason, number>>;
+
 /** Single document (id "me"): who is studying and how. */
 export interface Profile extends Entity {
   name?: string;
   track?: ScheduleTrack;
   examDate?: LocalDate;
+  /** The goal the plan is measured against, e.g. "Residência · USP-SP". */
+  examName?: string;
+  /** Daily targets shown as "Metas de hoje"; minutes come from weeklyMinutes. */
+  goals?: DailyGoals;
   /** Study time available per weekday; drives the daily load estimate. */
   weeklyMinutes: WeeklyMinutes;
   fsrs: { desiredRetention: number; maximumIntervalDays: number };
@@ -110,7 +127,7 @@ export interface Topic extends Entity {
   memory?: MemoryState;
 }
 
-export type SessionKind = 'lesson' | 'review' | 'flashcards' | 'free';
+export type SessionKind = 'lesson' | 'review' | 'flashcards' | 'free' | 'questions' | 'theory';
 
 /** Time actually studied (from the focus timer or logged by hand); feeds the load estimate and progress. */
 export interface StudySession extends Entity {
@@ -121,6 +138,12 @@ export interface StudySession extends Entity {
   lessonId?: string;
   topicId?: string;
   deckId?: string;
+  /** Questions solved without a topic review (with a topic, the score lives in the review). */
+  questions?: { total: number; correct: number };
+  errors?: ErrorCounts;
+  notes?: string;
+  /** The review this session produced, so its questions are not counted twice. */
+  reviewId?: string;
 }
 
 export type ReviewRating = 1 | 2 | 3 | 4; // again, hard, good, easy
@@ -137,6 +160,7 @@ export interface Review extends Entity {
   durationSeconds?: number;
   /** What went wrong (error notebook), shown at the next review of the topic. */
   notes?: string;
+  errors?: ErrorCounts;
 }
 
 /** A mock exam or question set (2.0 "Simulados"), shown under Progresso. */

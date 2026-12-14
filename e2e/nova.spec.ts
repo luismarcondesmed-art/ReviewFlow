@@ -1,5 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+
+/** The section link in whichever navigation is on screen (sidebar on desktop, tab bar on phones). */
+const section = (page: Page, path: string) =>
+  page.getByRole('navigation', { name: 'Seções' }).locator(`a[href="/nova/${path}"]`);
 
 test('opens on Hoje and moves between the four tabs', async ({ page }) => {
   await page.goto('/nova/');
@@ -7,9 +11,8 @@ test('opens on Hoje and moves between the four tabs', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   await expect(page.getByText('Modo local').filter({ visible: true })).toBeVisible();
 
-  const tabs = page.getByRole('navigation', { name: 'Seções' });
-  for (const name of ['Cronograma', 'Revisar', 'Progresso', 'Hoje']) {
-    await tabs.getByRole('link', { name }).click();
+  for (const [path, name] of [['cronograma', 'Plano de estudo'], ['revisar', 'Revisar'], ['progresso', 'Progresso'], ['hoje', 'Hoje']]) {
+    await section(page, path).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   }
   await page.goBack();
@@ -64,17 +67,17 @@ test('marks today\'s lesson as done', async ({ page }) => {
   await page.getByRole('button', { name: 'Importar', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('1 aula(s) nova(s)');
 
-  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Hoje' }).click();
+  await section(page, 'hoje').click();
   const lesson = page.getByRole('checkbox', { name: 'Limites' });
   await expect(lesson).not.toBeChecked();
   await lesson.check();
   await expect(lesson).toBeChecked();
-  await expect(page.getByText('Tudo feito por hoje.')).toBeVisible();
+  await expect(page.getByText('Tudo em dia.')).toBeVisible();
 
   // Completing shows an undo toast.
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(lesson).not.toBeChecked();
-  await expect(page.getByText('Próximo', { exact: true })).toBeVisible();
+  await expect(page.getByText('AGORA · AULA DO DIA')).toBeVisible();
 });
 
 test('appearance choices apply at once and survive a reload', async ({ page }) => {
@@ -107,7 +110,7 @@ test('adds a ready-made schedule and shows its lessons on Hoje', async ({ page }
   await expect(page).toHaveURL(/\/nova\/cronograma\/preset-fafipa$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Concurso FAFIPA — Médico' })).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Hoje' }).click();
+  await section(page, 'hoje').click();
   await expect(page.getByRole('heading', { name: 'Aulas do dia' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Interpretação de Texto/ }).first()).toBeVisible();
 });
@@ -131,7 +134,7 @@ test('completing a lesson adds a topic and a question review updates the stats',
   await page.getByRole('checkbox', { name: /Interpretação de Texto/ }).first().click();
   await expect(page.getByText(/enviada para revisão/)).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Revisar' }).click();
+  await section(page, 'revisar').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Revisar' })).toBeVisible();
   await page.getByRole('button', { name: /^Revisar Interpretação de Texto/ }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Revisar tema' });
@@ -143,7 +146,40 @@ test('completing a lesson adds a topic and a question review updates the stats',
   await expect(page.getByText('4/10 questões')).toBeVisible();
   await expect(page.getByText(/acerto de 40%/).first()).toBeVisible();
 
-  await page.getByRole('link', { name: /Banco de estudo/ }).click();
+  await page.getByRole('main').getByRole('link', { name: /Banco de estudo/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Banco de estudo' })).toBeVisible();
   await expect(page.getByText(/6 erros/).first()).toBeVisible();
+});
+
+test('logs a question block from the + button and files the errors in the notebook', async ({ page }) => {
+  await page.goto('/nova/cronograma/prontos');
+  await page.getByRole('button', { name: /Concurso FAFIPA/ }).click();
+  await page.getByRole('button', { name: 'Adicionar cronograma' }).click();
+  await page.getByRole('checkbox', { name: /Interpretação de Texto/ }).first().click();
+  await expect(page.getByText(/enviada para revisão/)).toBeVisible();
+
+  await section(page, 'hoje').click();
+  await page.getByRole('button', { name: 'Registrar estudo' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Registrar estudo' });
+  await sheet.getByLabel('Tema').fill('Interpretação de Texto: Compreensão global, ideia central, ponto de vista e linha argumentativa');
+  await sheet.getByLabel('Minutos').fill('30');
+  await sheet.getByLabel('Acertos', { exact: true }).fill('6');
+  await sheet.getByRole('textbox', { name: 'Questões' }).fill('10');
+  await expect(sheet.getByText('60%')).toBeVisible();
+  await sheet.getByLabel('Erros: Desatenção').fill('3');
+  await sheet.getByLabel('Erros: Não sabia').fill('1');
+  await sheet.getByLabel('Caderno de erros').fill('Li rápido demais o enunciado.');
+  await sheet.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText(/Estudo registrado/)).toBeVisible();
+
+  await expect(page.getByRole('region', { name: 'Números da semana' }).getByText('60%')).toBeVisible();
+  // Phones reach the notebook from Revisar; the sidebar has a direct link.
+  if (await section(page, 'caderno').isVisible()) await section(page, 'caderno').click();
+  else {
+    await section(page, 'revisar').click();
+    await page.getByRole('main').getByRole('link', { name: /Caderno de erros/ }).click();
+  }
+  await expect(page.getByRole('heading', { level: 1, name: 'Caderno de erros' })).toBeVisible();
+  await expect(page.getByText('Li rápido demais o enunciado.')).toBeVisible();
+  await expect(page.getByText(/Desatenção.*é o motivo mais comum/)).toBeVisible();
 });

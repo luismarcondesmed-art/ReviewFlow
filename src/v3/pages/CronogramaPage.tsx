@@ -24,7 +24,7 @@ export function CronogramaPage() {
 
   return (
     <div className="rf-page">
-      <LargeTitle title="Cronograma" eyebrow="Seus planos de estudo" trailing={
+      <LargeTitle title="Plano de estudo" eyebrow="Seus cronogramas" trailing={
         <button type="button" className="rf-glass-circle rf-accent-circle" aria-label="Importar cronograma" onClick={() => setImporting(true)}><Icon name="plus" /></button>
       } />
 

@@ -206,6 +206,13 @@ export function RevisarPage() {
             <Icon name="chevronRight" size={16} />
           </Link>
         </li>
+        <li>
+          <Link to="/caderno" className="rf-cell rf-cell-button" viewTransition>
+            <span className="rf-app-icon" style={{ background: 'var(--subject-1)' }}><Icon name="list" size={18} /></span>
+            <span className="rf-cell-stack"><span className="rf-cell-title">Caderno de erros</span><small>Suas anotações e por que você erra</small></span>
+            <Icon name="chevronRight" size={16} />
+          </Link>
+        </li>
       </InsetGroup>
 
       <ReviewSheet key={sheet.topic?.id ?? 'none'} topic={sheet.topic} onClose={sheet.close} />

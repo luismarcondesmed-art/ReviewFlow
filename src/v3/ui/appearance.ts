@@ -4,12 +4,14 @@ import { useSyncExternalStore } from 'react';
 // study data. It is applied as data-* attributes on <html>; tokens.css does the rest.
 
 export const FONTS = [
+  { id: 'sans', label: 'Sem serifa', hint: 'Moderna e limpa (padrão)' },
   { id: 'source-serif', label: 'Source Serif', hint: 'Sóbria e neutra' },
   { id: 'literata', label: 'Literata', hint: 'Feita para leitura em tela' },
   { id: 'newsreader', label: 'Newsreader', hint: 'Editorial, de jornal' },
 ] as const;
 
 export const ACCENTS = [
+  { id: 'azul', label: 'Azul' },
   { id: 'tinta', label: 'Azul-tinta' },
   { id: 'petroleo', label: 'Verde-petróleo' },
   { id: 'vinho', label: 'Vinho' },
@@ -36,7 +38,11 @@ export interface Appearance {
   textSize: Id<typeof TEXT_SIZES>;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { font: 'source-serif', accent: 'tinta', theme: 'auto', textSize: 'normal' };
+export const DEFAULT_APPEARANCE: Appearance = { font: 'sans', accent: 'azul', theme: 'auto', textSize: 'normal' };
+
+// Version 2 (stage 5b redesign) moved the defaults to a sans face and a brighter blue; older saved
+// choices of font and accent are reset once so everyone sees the new look (theme and text size stay).
+const VERSION = 2;
 
 const KEY = 'reviewflow3_appearance';
 const listeners = new Set<() => void>();
@@ -47,6 +53,7 @@ const pick = <T extends readonly { id: string }[]>(options: T, value: unknown, f
 function read(): Appearance {
   let saved: Partial<Record<keyof Appearance, unknown>> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* corrupt value: use defaults */ }
+  if ((saved as { v?: unknown }).v !== VERSION) saved = { theme: saved.theme, textSize: saved.textSize };
   return {
     font: pick(FONTS, saved.font, DEFAULT_APPEARANCE.font),
     accent: pick(ACCENTS, saved.accent, DEFAULT_APPEARANCE.accent),
@@ -66,7 +73,7 @@ export function applyAppearance(a: Appearance = current, root: HTMLElement = doc
 
 export function setAppearance(patch: Partial<Appearance>) {
   current = { ...current, ...patch };
-  try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* private mode: keep it for this visit */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...current, v: VERSION })); } catch { /* private mode: keep it for this visit */ }
   applyAppearance();
   for (const l of listeners) l();
 }

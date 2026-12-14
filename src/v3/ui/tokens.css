@@ -93,9 +93,15 @@
   --ink: #ffffff; --ink-2: rgb(235 235 245 / .64); --ink-3: rgb(235 235 245 / .32); --line: rgb(84 84 88 / .5);
 }
 
+:root[data-font='sans'] { --font-serif: var(--font-sans); }
 :root[data-font='literata'] { --font-serif: 'Literata', Georgia, serif; }
 :root[data-font='newsreader'] { --font-serif: 'Newsreader', Georgia, serif; }
 
+:root[data-accent='azul'] {
+  --accent: light-dark(#0a5bd6, #5b9dff);
+  --accent-ink: light-dark(#ffffff, #04173a);
+  --accent-soft: light-dark(rgb(10 91 214 / .1), rgb(91 157 255 / .18));
+}
 :root[data-accent='petroleo'] {
   --accent: light-dark(#2f6b5c, #63c7a9);
   --accent-ink: light-dark(#ffffff, #052119);

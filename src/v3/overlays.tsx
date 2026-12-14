@@ -3,13 +3,14 @@ import { useNavigate } from 'react-router';
 import type { Lesson } from '../domain/entities';
 import { useCollection } from './data/useCollection';
 import { useLessonActions } from './data/useLessonActions';
+import { type LogPrefill, LogSheet } from './LogSheet';
 import { Button, formatMinutes, Priority, Sheet, SubjectChip } from './ui/components';
 import { Icon } from './ui/Icon';
 
-// App-wide sheets: lesson details (opened from any list) and search (⌘K).
+// App-wide sheets: lesson details (opened from any list), search (⌘K) and "Registrar estudo".
 
-interface Overlays { openLesson: (id: string) => void; openSearch: () => void }
-const OverlayContext = createContext<Overlays>({ openLesson: () => {}, openSearch: () => {} });
+interface Overlays { openLesson: (id: string) => void; openSearch: () => void; openLog: (prefill?: LogPrefill) => void }
+const OverlayContext = createContext<Overlays>({ openLesson: () => {}, openSearch: () => {}, openLog: () => {} });
 export const useOverlays = () => use(OverlayContext);
 
 const longDate = (date?: string) => date
@@ -131,6 +132,7 @@ function SearchSheet({ open, onClose, onLesson }: { open: boolean; onClose: () =
 export function OverlayProvider({ children }: { children: ReactNode }) {
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
+  const [log, setLog] = useState<LogPrefill | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -140,12 +142,13 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const value = useMemo<Overlays>(() => ({ openLesson: setLessonId, openSearch: () => setSearching(true) }), []);
+  const value = useMemo<Overlays>(() => ({ openLesson: setLessonId, openSearch: () => setSearching(true), openLog: (prefill = {}) => setLog(prefill) }), []);
   return (
     <OverlayContext value={value}>
       {children}
       <SearchSheet open={searching} onClose={() => setSearching(false)} onLesson={l => { setSearching(false); setLessonId(l.id); }} />
       <LessonSheet lessonId={lessonId} onClose={() => setLessonId(null)} />
+      <LogSheet prefill={log} onClose={() => setLog(null)} />
     </OverlayContext>
   );
 }
