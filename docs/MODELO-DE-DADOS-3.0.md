@@ -73,3 +73,9 @@ A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada
 - Tarefas não concluídas de dias anteriores aparecem hoje sem mudar a `date` salva (derivado em `tasksForDay`).
 - Cronômetro e bloco de foco ficam no `localStorage` do aparelho (`reviewflow3_timer` com `startedAt`, `pausedAt`, `pausedMs`, `blockMinutes`; `reviewflow3_focus_block`), não no Firestore. O tempo vira `StudySession` só ao registrar.
 - Primeira vez grava o `profile` (objetivo, data da prova, `weeklyMinutes`); "Agora não" fica em `reviewflow3_welcome_dismissed` no aparelho.
+
+## Etapa 8 (14/12/2026)
+
+- Backup da conta: `{ format: 'reviewflow.backup', version: 1, exportedAt, collections: { [coleção]: Entity[] } }` (`src/domain/backup.ts`). Coleções desconhecidas e itens sem `id`/`createdAt`/`updatedAt` são ignorados e informados. Restaurar grava só o que falta ou tem `updatedAt` maior no arquivo; nunca apaga.
+- Conta: o Google é ligado à conta anônima (`linkWithPopup`), então o uid e `users/{uid}` continuam os mesmos. Se a conta Google já existe, entrar nela troca o uid; "Juntar e entrar" copia os dados da conta anônima com a mesma regra do backup. As regras do Firestore não mudam.
+- `reviewflow3_last_backup` (localStorage) guarda a data do último backup feito no aparelho.

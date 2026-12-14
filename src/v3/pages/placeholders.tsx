@@ -1,20 +1,20 @@
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
-import { DEFAULT_GOALS, type DailyGoals, newId, type Profile, type Subject, type WeeklyMinutes } from '../../domain/entities';
+import { DEFAULT_GOALS, type DailyGoals, type Profile, type Subject, type WeeklyMinutes } from '../../domain/entities';
 import { accuracy, focusList, questionStats } from '../data/memory';
 import { useCollection } from '../data/useCollection';
 import { useProfile } from '../data/useProfile';
 import { useRepository } from '../data/RepositoryProvider';
-import { activeDays, currentWeek, examScore, minutesOn, streak } from '../data/stats';
+import { activeDays, bestStreak, consistency, currentWeek, examScore, minutesBySubject, minutesOn, streak, weeklyTotals } from '../data/stats';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing, Widget } from '../ui/apple';
 import { ACCENTS, FONTS, setAppearance, TEXT_SIZES, THEMES, useAppearance } from '../ui/appearance';
-import { Button, EmptyState, formatMinutes, Help, Segmented, Sheet, SubjectChip } from '../ui/components';
+import { Button, EmptyState, formatMinutes, Help, Segmented, SubjectChip } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { useToast } from '../ui/toast';
 import { pct } from './RevisarPage';
 import { ExamSheet } from './SimuladosPage';
+import { AccountSection } from '../AccountSection';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const SHORT_WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -98,6 +98,8 @@ function QuestionsSection({ today }: { today: string }) {
   );
 }
 
+const dayMonth = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' });
+
 export function ProgressoPage() {
   const today = useToday();
   const lessons = useCollection('lessons');
@@ -134,6 +136,12 @@ export function ProgressoPage() {
     bySubject.set(l.subjectId, s);
   }
   const subjectById = new Map<string, Subject>(subjects?.map(s => [s.id, s]));
+  const record = bestStreak(days);
+  const weeks = weeklyTotals(activity, today);
+  const weekMax = Math.max(60, ...weeks.map(w => w.minutes));
+  const month = consistency(activity, today);
+  const timeBySubject = minutesBySubject(activity, addDays(today, -29)).slice(0, 8);
+  const subjectMax = timeBySubject[0]?.[1] ?? 1;
   const subjectRows = [...bySubject.entries()].sort((a, b) => b[1].done - a[1].done || b[1].total - a[1].total).slice(0, 12);
 
   return (
@@ -143,7 +151,7 @@ export function ProgressoPage() {
       <div className="rf-widgets">
         <Widget title="Sequência" icon="flame" tint="var(--warn)">
           <p className="rf-widget-number rf-num">{streak(days, today)}<small> dias</small></p>
-          <p className="rf-widget-caption">{days.size} dia(s) com estudo</p>
+          <p className="rf-widget-caption">{record > 0 ? `recorde: ${record} dia(s)` : 'comece hoje'}</p>
         </Widget>
         <Widget title="Esta semana" icon="clock" tint="var(--ring-2)">
           <p className="rf-widget-number rf-num">{formatMinutes(weekMinutes)}</p>
@@ -157,6 +165,25 @@ export function ProgressoPage() {
           <p className="rf-widget-number rf-num">{average ?? '—'}{average !== undefined && <small>%</small>}</p>
           <p className="rf-widget-caption">{sortedExams.length ? `média de ${sortedExams.length}` : 'nenhum ainda'}</p>
         </Widget>
+
+        <section className="rf-widget rf-span-2" aria-labelledby="semanas-title">
+          <span className="rf-widget-title" id="semanas-title"><Icon name="chart" size={15} /> Horas por semana</span>
+          <ol className="rf-bars">
+            {weeks.map((w, i) => (
+              <li key={w.start} aria-label={`Semana de ${dayMonth(w.start)}: ${formatMinutes(w.minutes)}`} data-current={i === weeks.length - 1 || undefined}>
+                <span className="rf-bar-value rf-num" aria-hidden="true">{w.minutes ? (w.minutes / 60).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : ''}</span>
+                <span className="rf-bar" style={{ blockSize: `${Math.max(2, (w.minutes / weekMax) * 100)}%` }} />
+                <span className="rf-bar-label" aria-hidden="true">{dayMonth(w.start)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section className="rf-widget rf-span-2" aria-labelledby="constancia-title">
+          <span className="rf-widget-title" id="constancia-title"><Icon name="target" size={15} /> Constância em 30 dias</span>
+          <p className="rf-widget-number rf-num">{month.studied}<small> de 30 dias</small></p>
+          <span className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${(month.studied / 30) * 100}%` }} /></span>
+          <p className="rf-widget-caption">{month.studied ? `${formatMinutes(month.minutes)} no total · ${formatMinutes(month.perStudyDay)} por dia estudado` : 'Nenhum estudo registrado no último mês.'}</p>
+        </section>
 
         <section className="rf-widget rf-span-4" aria-labelledby="atividade-title">
           <span className="rf-widget-title" id="atividade-title"><Icon name="calendar" size={15} /> Atividade nas últimas {HEATMAP_WEEKS} semanas</span>
@@ -174,7 +201,16 @@ export function ProgressoPage() {
 
       <QuestionsSection today={today} />
 
-      <InsetGroup id="materias-title" title="Por matéria">
+      <InsetGroup id="tempo-materia-title" title="Tempo por matéria · 30 dias">
+        {timeBySubject.length === 0 ? <li className="rf-cell rf-cell-empty">Registre estudo com matéria para ver onde vai o seu tempo.</li> : timeBySubject.map(([id, minutes]) => (
+          <li key={id} className="rf-cell rf-cell-column rf-subject-time">
+            <span className="rf-account-head"><SubjectChip id={id} name={subjectById.get(id)?.name ?? id} colour={subjectById.get(id)?.color} /><span className="rf-cell-value rf-num">{formatMinutes(minutes)}</span></span>
+            <span className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${(minutes / subjectMax) * 100}%`, background: subjectById.get(id)?.color }} /></span>
+          </li>
+        ))}
+      </InsetGroup>
+
+      <InsetGroup id="materias-title" title="Aulas por matéria">
         {subjectRows.length === 0 ? <li className="rf-cell rf-cell-empty">Conclua aulas para ver o progresso por matéria.</li> : subjectRows.map(([id, s]) => (
           <li key={id} className="rf-cell">
             <ProgressRing value={s.total ? s.done / s.total : 0} size={36} label="Concluído" />
@@ -230,7 +266,7 @@ function Stepper({ label, value, onChange, step = 15, max = 720, noun = 'tempo n
 }
 
 export function AjustesPage() {
-  const { mode, uid, repo } = useRepository();
+  const { repo } = useRepository();
   const state = useProfile();
   const profile = state?.profile;
 
@@ -320,10 +356,7 @@ export function AjustesPage() {
         <li className="rf-cell rf-cell-column"><AppearanceControls /></li>
       </InsetGroup>
 
-      <InsetGroup id="conta-title" title="Conta e dados">
-        <li className="rf-cell"><span>Armazenamento</span><span className="rf-cell-value">{mode === 'cloud' ? 'Nuvem, funciona offline' : 'Local, só nesta aba'}</span></li>
-        {uid && <li className="rf-cell"><span>Conta</span><span className="rf-cell-value rf-num">Anônima · {uid.slice(0, 8)}…</span></li>}
-      </InsetGroup>
+      <AccountSection />
 
       {!state && <EmptyState icon="settings" title="Carregando…" />}
     </div>

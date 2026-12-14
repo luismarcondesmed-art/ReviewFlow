@@ -272,3 +272,30 @@ test('first run, day tasks and a free focus session on Hoje', async ({ page }) =
   await page.getByRole('region', { name: 'Estudo livre' }).getByRole('button', { name: 'Parar e registrar' }).click();
   await expect(page.getByRole('dialog', { name: 'Registrar estudo' })).toBeVisible();
 });
+
+test('restores a backup, shows detailed progress and exports everything', async ({ page }) => {
+  const today = new Date().toLocaleDateString('sv-SE');
+  const backup = {
+    format: 'reviewflow.backup', version: 1, exportedAt: Date.now(),
+    collections: {
+      subjects: [{ id: 'cardio', name: 'Cardiologia', color: '#e5484d', createdAt: 1, updatedAt: 1 }],
+      sessions: [{ id: 's1', date: today, kind: 'study', minutes: 90, subjectId: 'cardio', createdAt: 1, updatedAt: 1 }],
+    },
+  };
+  await page.goto('/nova/ajustes');
+  await page.locator('.rf-file-btn input').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+  await expect(page.getByText('2 item(ns) novo(s)')).toBeVisible();
+  await page.getByRole('button', { name: 'Restaurar', exact: true }).click();
+  await expect(page.getByText(/Backup restaurado: 2 novo/)).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar tudo' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^reviewflow-backup-\d{4}-\d{2}-\d{2}\.json$/);
+
+  // A reload would empty the in-memory store, so navigate inside the app.
+  await page.locator('a[href="/nova/progresso"]:visible').first().click();
+  const bySubject = page.getByRole('region', { name: 'Tempo por matéria · 30 dias' });
+  await expect(bySubject.getByText('Cardiologia')).toBeVisible();
+  await expect(bySubject.getByText('1 h 30')).toBeVisible();
+  await expect(page.getByText('1 de 30 dias')).toBeVisible();
+});
