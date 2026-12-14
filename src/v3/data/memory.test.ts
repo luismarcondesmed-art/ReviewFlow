@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Review, Topic } from '../../domain/entities';
-import { focusList, questionStats, ratingFromQuestions, replayMemory, retentionFor, retrievability } from './memory';
+import { capForExam, focusList, questionStats, ratingFromQuestions, replayMemory, retentionFor, retrievability } from './memory';
 
 const fsrs = { desiredRetention: 0.9, maximumIntervalDays: 365 };
 let n = 0;
@@ -63,5 +63,23 @@ describe('question-based FSRS-7', () => {
     const fresh = topic('fresh', 'port', { priority: 'essential' });
     fresh.memory = replayMemory([review('fresh', '2026-12-10', 3)], fsrs);
     expect(focusList([fresh], [], '2026-12-10')).toEqual([]);
+  });
+});
+
+describe('capForExam (reta final)', () => {
+  it('brings a review that would fall after the exam into the last two weeks', () => {
+    const due = capForExam('2027-04-01', '2027-01-10', '2027-03-15', 'topic-a');
+    expect(due >= '2027-03-01' && due <= '2027-03-12').toBe(true);
+  });
+
+  it('leaves reviews before the exam, and topics already reviewed in the reta final, alone', () => {
+    expect(capForExam('2027-02-01', '2027-01-10', '2027-03-15', 'a')).toBe('2027-02-01');
+    expect(capForExam('2027-04-01', '2027-03-05', '2027-03-15', 'a')).toBe('2027-04-01');
+    expect(capForExam('2027-04-01', '2027-01-10', undefined, 'a')).toBe('2027-04-01');
+  });
+
+  it('spreads topics over different days', () => {
+    const days = new Set(['a', 'b', 'c', 'd', 'e', 'f'].map(k => capForExam('2027-05-01', '2027-01-10', '2027-03-15', `t~${k}`)));
+    expect(days.size).toBeGreaterThan(2);
   });
 });

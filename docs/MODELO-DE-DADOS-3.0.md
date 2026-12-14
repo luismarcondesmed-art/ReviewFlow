@@ -53,3 +53,9 @@ A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada
 - O cronômetro em andamento fica no `localStorage` (`reviewflow3_timer`), só no aparelho; ao parar, abre o Registrar estudo com os minutos.
 - Aparência (`reviewflow3_appearance`) passa à versão 2: fonte `sans` e cor `azul` como padrão; tema e tamanho do texto salvos continuam valendo.
 - Tudo opcional: sem migração e sem mudança nas regras do Firestore (`sessions` já estava liberada).
+
+## Etapa 6 (14/12/2026)
+
+- `Schedule.origin` aceita `edital`. O plano pelo edital é um cronograma comum: cada tema do edital é uma aula com `priority`, data e duração; `extra` guarda `{ kind: "edital", finalWeeks, minutesPerTopic }`. Ids: cronograma `edital-{nome}`, aulas `{disciplina}-{tema}` (gerar de novo com o mesmo nome mantém o que já foi concluído).
+- Reta final: `replayMemory` recebe a data da prova (`Profile.examDate`) e limita a próxima revisão para cair nas 2 semanas antes dela quando o tema não foi revisto nesse período. Continua derivado das revisões: sem campo novo.
+- Sem mudança nas regras do Firestore.

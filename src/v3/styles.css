@@ -696,3 +696,19 @@ fieldset.rf-stepper { border: 0; margin: 0; padding: 0; min-width: 0; }
   .rf-tabbar { width: min(100%, 26rem); justify-content: space-between; }
   .rf-tabbar a { min-width: 0; flex: 1; padding-inline: .3rem; }
 }
+
+/* Plano pelo edital (stage 6) */
+.rf-edital-head .rf-cell-input { text-align: start; font-weight: 600; color: var(--ink); }
+.rf-edital-topic { gap: var(--s2); }
+.rf-edital-topic .rf-cell-stack { flex: 1; min-width: 0; }
+.rf-input-compact { width: auto; flex: none; min-height: 2rem; padding: .25rem 1.6rem .25rem .6rem; font-size: var(--text-sm); }
+.rf-icon-button { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
+.rf-icon-button:hover { background: var(--surface-2); color: var(--danger); }
+.rf-more { justify-content: center; color: var(--accent); font-weight: 600; }
+.rf-plan-big { font-size: 1.15rem; }
+.rf-plan-summary .rf-pace-note { display: grid; gap: var(--s2); justify-items: start; }
+@media (max-width: 40rem) { .rf-edital-topic { flex-wrap: wrap; } .rf-edital-topic .rf-cell-stack { flex-basis: 100%; } }
+.rf-coverage { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); font-size: var(--text-sm); }
+.rf-coverage li { display: grid; grid-template-columns: minmax(0, 11rem) 1fr 3.5rem; align-items: center; gap: var(--s3); }
+.rf-coverage-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-coverage-count { text-align: end; color: var(--ink-2); }

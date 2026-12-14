@@ -1,14 +1,19 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { importSchedule } from '../../data/repository';
+import { addDays, localDate } from '../../domain/dates';
+import { coverage, replanDates } from '../../domain/edital/plan';
+import { defaultProfile } from '../../domain/entities';
 import type { Lesson, Subject } from '../../domain/entities';
 import { formatScheduleIssues, parseSchedule } from '../../domain/schedule/validate';
 import { useCollection } from '../data/useCollection';
 import { useRepository } from '../data/RepositoryProvider';
+import { useProfile } from '../data/useProfile';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing } from '../ui/apple';
 import { Button, EmptyState, Help, Segmented, Sheet, Skeleton } from '../ui/components';
 import { Icon } from '../ui/Icon';
+import { useToast } from '../ui/toast';
 import { LessonRow } from './HojePage';
 import { AiPromptSheet } from './PresetsPage';
 
@@ -70,6 +75,10 @@ export function CronogramaPage() {
             <span className="rf-option-icon" style={{ background: 'var(--subject-1)' }}><Icon name="upload" /></span>
             <strong>Importar arquivo ou JSON</strong><span>De um arquivo .json ou colando o texto.</span>
           </button>
+          <button type="button" className="rf-option" onClick={() => navigate('/cronograma/edital')}>
+            <span className="rf-option-icon" style={{ background: 'var(--subject-3)' }}><Icon name="target" /></span>
+            <strong>Montar pelo edital</strong><span>Cole o conteúdo programático e defina o prazo.</span>
+          </button>
           <button type="button" className="rf-option" onClick={() => navigate('/cronograma/prontos')}>
             <span className="rf-option-icon" style={{ background: 'var(--subject-2)' }}><Icon name="book" /></span>
             <strong>Usar um pronto</strong><span>FAFIPA, Medcof, Estratégia e MedReview.</span>
@@ -88,6 +97,64 @@ export function CronogramaPage() {
         onImported={r => { setResult(r); setImporting(false); }}
       />
     </div>
+  );
+}
+
+const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
+
+/** Seen / missing per discipline, forecast at the current pace and a button to move late lessons forward. */
+function CoverageCard({ lessons, subjectById, today, startDate }: { lessons: Lesson[]; subjectById: Map<string, Subject>; today: string; startDate?: string }) {
+  const { repo } = useRepository();
+  const toast = useToast();
+  const profile = useProfile()?.profile ?? defaultProfile(0);
+  if (lessons.length === 0) return null;
+  const { subjects, weighted } = coverage(lessons);
+  const pending = lessons.filter(l => l.status === 'pending').sort((a, b) => a.order - b.order);
+  const late = pending.filter(l => l.date && l.date < today);
+  // Pace over the last 4 weeks, or since the plan started when that is more recent (at least 1 week).
+  const since = startDate && startDate > addDays(today, -27) ? startDate : addDays(today, -27);
+  const weeks = Math.max(1, (Date.parse(`${today}T12:00:00`) - Date.parse(`${since}T12:00:00`)) / 86_400_000 / 7);
+  const perWeek = lessons.filter(l => l.status === 'done' && l.doneAt && localDate(new Date(l.doneAt)) >= since).length / weeks;
+  const finish = perWeek > 0 && pending.length ? addDays(today, Math.ceil((pending.length / perWeek) * 7)) : undefined;
+  const exam = profile.examDate;
+
+  function replan() {
+    const dates = replanDates(pending, today, { weeklyMinutes: profile.weeklyMinutes });
+    const before = pending.map(l => ({ ...l }));
+    repo.put('lessons', pending.map(l => ({ ...l, date: dates.get(l.id) ?? l.date })));
+    toast({ message: `${pending.length} aula(s) redistribuída(s) a partir de hoje.`, undo: () => { repo.put('lessons', before); } });
+  }
+
+  return (
+    <section className="rf-card" aria-labelledby="cobertura-title">
+      <div className="rf-card-head">
+        <h2 id="cobertura-title" className="rf-card-title">Visto e falta</h2>
+        <Help title="visto e falta">
+          <p>Quanto de cada disciplina você já estudou. O total pondera pela importância: um tema essencial conta mais que um opcional.</p>
+        </Help>
+      </div>
+      <p className="rf-plan-big"><strong className="rf-num">{Math.round(weighted * 100)}%</strong> do conteúdo, pelo peso</p>
+      <ul className="rf-coverage">
+        {subjects.map(c => (
+          <li key={c.subjectId}>
+            <span className="rf-coverage-name">{subjectById.get(c.subjectId)?.name ?? c.subjectId}</span>
+            <span className="rf-reason-track" aria-hidden="true"><span style={{ inlineSize: `${(c.done / c.total) * 100}%` }} /></span>
+            <span className="rf-num rf-coverage-count">{c.done}/{c.total}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="rf-muted rf-small">
+        {pending.length === 0 ? '1ª passada concluída. Agora é revisar e fazer questões.'
+          : finish ? `No ritmo atual (${perWeek.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} por semana), a 1ª passada termina em ${shortDay(finish)}${exam && finish > exam ? ', depois da prova' : ''}.`
+          : 'Conclua aulas para ver quando a 1ª passada termina no seu ritmo.'}
+      </p>
+      {late.length > 0 && (
+        <div className="rf-pace-note" data-tone="warn">
+          <p>{late.length} aula(s) atrasada(s). Redistribuir manda as pendentes, na ordem, para os próximos dias com tempo livre.</p>
+          <Button variant="secondary" icon="forward" onClick={replan}>Redistribuir pendentes</Button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -119,13 +186,14 @@ export function CronogramaDetailPage() {
 
   return (
     <div className="rf-page">
-      <Link to="/cronograma" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Cronograma</Link>
+      <Link to="/cronograma" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Plano de estudo</Link>
       <LargeTitle title={schedule?.title ?? '…'} eyebrow={schedule?.source}>
         <div className="rf-detail-summary">
           <ProgressRing value={all.length ? done / all.length : 0} size={56} label="Concluído" />
           <p><strong className="rf-num">{done}</strong> de <span className="rf-num">{all.length}</span> aulas concluídas{nextBlock ? <> · agora em <strong>{nextBlock.title}</strong></> : null}</p>
         </div>
       </LargeTitle>
+      {lessons && <CoverageCard lessons={lessons} subjectById={subjectById} today={today} startDate={schedule?.startDate} />}
       <Segmented label="Mostrar" value={filter} options={FILTERS} onChange={setFilter} />
       {lessons === undefined ? <Skeleton /> : byBlock.size === 0 ? (
         <EmptyState icon="check" title={filter === 'pending' ? 'Tudo concluído' : 'Nenhuma aula aqui'} />

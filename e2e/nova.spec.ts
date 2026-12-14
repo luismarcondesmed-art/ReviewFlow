@@ -183,3 +183,28 @@ test('logs a question block from the + button and files the errors in the notebo
   await expect(page.getByText('Li rápido demais o enunciado.')).toBeVisible();
   await expect(page.getByText(/Desatenção.*é o motivo mais comum/)).toBeVisible();
 });
+
+test('builds a plan from pasted edital text and shows what is seen and missing', async ({ page }) => {
+  await page.goto('/nova/cronograma');
+  await page.getByRole('button', { name: /Montar pelo edital/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Plano pelo edital' })).toBeVisible();
+  await page.getByLabel(/Cole o conteúdo programático/).fill(`LÍNGUA PORTUGUESA (10 questões): 1. Interpretação de textos. 2. Ortografia oficial. 3. Crase.
+MATEMÁTICA (5 questões): 1 Porcentagem; 2 Regra de três.
+CONHECIMENTOS ESPECÍFICOS (25 questões): Atenção Básica; Saúde da Família; Hipertensão; Diabetes.`);
+  await page.getByRole('button', { name: 'Ler edital' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Conhecimentos Específicos' })).toBeVisible();
+  await expect(page.getByLabel('Importância de Conhecimentos Específicos', { exact: true })).toHaveValue('high');
+  await page.getByRole('button', { name: 'Remover Crase' }).click();
+  await page.getByLabel('Nome do plano').fill('Concurso Teste');
+  await page.getByLabel('Data da prova').fill('2030-06-01');
+  await expect(page.getByText(/8 temas · 1ª passada até/)).toBeVisible();
+  await expect(page.getByText('Cabe no prazo')).toBeVisible();
+  await page.getByRole('button', { name: 'Criar plano' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Concurso Teste' })).toBeVisible();
+  const card = page.getByRole('region', { name: 'Visto e falta' });
+  await expect(card.getByText('0/4')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Atenção Básica' }).click();
+  await expect(card.getByText('1/4')).toBeVisible();
+});

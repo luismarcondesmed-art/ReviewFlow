@@ -145,7 +145,7 @@ export function PresetsPage() {
 
   return (
     <div className="rf-page">
-      <Link to="/cronograma" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Cronograma</Link>
+      <Link to="/cronograma" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Plano de estudo</Link>
       <LargeTitle title="Cronogramas prontos" eyebrow="Adicionar" />
 
       <InsetGroup id="prontos-title" title="Prontos">

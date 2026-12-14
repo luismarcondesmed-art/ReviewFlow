@@ -66,7 +66,7 @@ export interface Subject extends Entity {
   archived?: boolean;
 }
 
-export type ScheduleOrigin = 'preset' | 'import' | 'manual';
+export type ScheduleOrigin = 'preset' | 'import' | 'manual' | 'edital';
 
 export interface ScheduleBlockInfo {
   id: string;

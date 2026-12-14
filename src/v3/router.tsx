@@ -3,6 +3,7 @@ import { Shell } from './Shell';
 import { CronogramaDetailPage, CronogramaPage } from './pages/CronogramaPage';
 import { BancoPage } from './pages/BancoPage';
 import { CadernoPage } from './pages/CadernoPage';
+import { EditalPage } from './pages/EditalPage';
 import { PresetsPage } from './pages/PresetsPage';
 import { RevisarPage } from './pages/RevisarPage';
 import { SimuladosPage } from './pages/SimuladosPage';
@@ -22,6 +23,7 @@ export const router = createBrowserRouter([
       { path: 'hoje', element: <HojePage /> },
       { path: 'cronograma', element: <CronogramaPage /> },
       { path: 'cronograma/prontos', element: <PresetsPage /> },
+      { path: 'cronograma/edital', element: <EditalPage /> },
       { path: 'simulados', element: <SimuladosPage /> },
       { path: 'cronograma/:scheduleId', element: <CronogramaDetailPage /> },
       { path: 'revisar', element: <RevisarPage /> },
