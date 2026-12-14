@@ -1,5 +1,5 @@
 import { localDate } from '../../domain/dates';
-import { defaultProfile, type Lesson, newId, type Profile, type Review, type ReviewRating, type Topic } from '../../domain/entities';
+import { defaultProfile, type ErrorCounts, type Lesson, newId, type Profile, type Review, type ReviewRating, type SessionKind, type StudySession, type Topic } from '../../domain/entities';
 import { useToast } from '../ui/toast';
 import { replayMemory } from './memory';
 import { useRepository } from './RepositoryProvider';
@@ -23,7 +23,17 @@ export function firstStudy(topicId: string, at = Date.now()): Review {
   return { id: `${topicId}~0`, createdAt: at, updatedAt: at, targetKind: 'topic', targetId: topicId, at, date: localDate(new Date(at)), rating: 3 };
 }
 
-export interface ReviewInput { rating: ReviewRating; correct?: number; total?: number; notes?: string; durationSeconds?: number }
+export interface ReviewInput { rating: ReviewRating; correct?: number; total?: number; notes?: string; durationSeconds?: number; errors?: ErrorCounts; quiet?: boolean }
+
+export interface SessionInput {
+  kind: SessionKind; minutes: number; subjectId?: string; topicId?: string; lessonId?: string;
+  questions?: { correct: number; total: number }; errors?: ErrorCounts; notes?: string; reviewId?: string;
+}
+
+const cleanErrors = (errors?: ErrorCounts) => {
+  const kept = Object.entries(errors ?? {}).filter(([, v]) => (v ?? 0) > 0);
+  return kept.length ? (Object.fromEntries(kept) as ErrorCounts) : undefined;
+};
 
 export function useStudyActions() {
   const { repo } = useRepository();
@@ -58,12 +68,28 @@ export function useStudyActions() {
       }
     },
 
-    async addTopic(title: string, subjectId: string) {
+    async addTopic(title: string, subjectId: string, quiet = false) {
       const topic = { id: newId(), title, subjectId, lessonIds: [] };
       const first = firstStudy(topic.id);
       repo.put('reviews', [first]);
       await save(topic, [first]);
-      toast({ message: `Tema “${title}” criado; primeira revisão agendada.` });
+      if (!quiet) toast({ message: `Tema “${title}” criado; primeira revisão agendada.` });
+      return topic.id;
+    },
+
+    /** Logs study time (from the timer or by hand), with questions when they did not become a review. */
+    logSession(input: SessionInput) {
+      const at = Date.now();
+      const errors = cleanErrors(input.errors);
+      const session: StudySession = {
+        id: newId(), createdAt: at, updatedAt: at, date: localDate(new Date(at)), kind: input.kind, minutes: Math.max(0, Math.round(input.minutes)),
+        ...(input.subjectId ? { subjectId: input.subjectId } : {}), ...(input.topicId ? { topicId: input.topicId } : {}),
+        ...(input.lessonId ? { lessonId: input.lessonId } : {}), ...(input.questions?.total ? { questions: input.questions } : {}),
+        ...(errors ? { errors } : {}), ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+        ...(input.reviewId ? { reviewId: input.reviewId } : {}),
+      };
+      repo.put('sessions', [session]);
+      return session.id;
     },
 
     async review(topic: Topic, input: ReviewInput) {
@@ -73,16 +99,20 @@ export function useStudyActions() {
         ...(input.total ? { questions: { correct: input.correct ?? 0, total: input.total } } : {}),
         ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
         ...(input.durationSeconds ? { durationSeconds: input.durationSeconds } : {}),
+        ...(cleanErrors(input.errors) ? { errors: cleanErrors(input.errors) } : {}),
       };
       const history = await repo.list('reviews', { field: 'targetId', equals: topic.id });
       repo.put('reviews', [r]);
       const memory = replayMemory([...history, r], fsrs, topic.priority);
       repo.put('topics', [{ ...topic, memory }]);
       const when = memory ? new Date(`${memory.dueAt}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }) : '';
-      toast({
-        message: `Revisão registrada. Próxima: ${when}`,
-        undo: () => { repo.remove('reviews', [r.id]); repo.put('topics', [topic]); },
-      });
+      if (!input.quiet) {
+        toast({
+          message: `Revisão registrada. Próxima: ${when}`,
+          undo: () => { repo.remove('reviews', [r.id]); repo.put('topics', [topic]); },
+        });
+      }
+      return { reviewId: r.id, nextDue: memory?.dueAt };
     },
 
     async removeTopic(topic: Topic) {

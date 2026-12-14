@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
+import { pace } from './data/plan';
 import { useRepository } from './data/RepositoryProvider';
+import { useCollection } from './data/useCollection';
+import { useProfile } from './data/useProfile';
+import { useToday } from './data/useToday';
 import { OverlayProvider, useOverlays } from './overlays';
-import { TABS } from './tabs';
+import { SIDEBAR, TABS } from './tabs';
 import { NavTitleProvider } from './ui/apple';
 import { Icon } from './ui/Icon';
 import { useOnline } from './ui/useOnline';
@@ -33,10 +37,62 @@ function SearchButton() {
   );
 }
 
+function LogButton({ compact }: { compact?: boolean }) {
+  const { openLog } = useOverlays();
+  return compact ? (
+    <button type="button" className="rf-tab-add" aria-label="Registrar estudo" onClick={() => openLog()}><Icon name="plus" size={24} /></button>
+  ) : (
+    <button type="button" className="rf-btn rf-btn-primary rf-log-button" onClick={() => openLog()}><Icon name="plus" size={18} /> Registrar estudo</button>
+  );
+}
+
+/** The goal, always in view on wide screens: exam, days left and content seen. */
+function GoalCard() {
+  const today = useToday();
+  const profile = useProfile()?.profile;
+  const lessons = useCollection('lessons') ?? [];
+  const p = pace(lessons, today, profile?.examDate);
+  const share = p.total ? Math.round((p.seen / p.total) * 100) : 0;
+  return (
+    <NavLink to="/ajustes#objetivo" className="rf-goal-card" viewTransition>
+      <small>Objetivo</small>
+      <strong>{profile?.examName || (profile?.examDate ? 'Prova' : 'Defina seu objetivo')}</strong>
+      <span>{p.daysLeft !== undefined ? (p.daysLeft > 0 ? `Prova em ${p.daysLeft} dias` : 'Prova hoje ou já passou') : 'Data da prova, metas do dia'}</span>
+      {p.total > 0 && (
+        <>
+          <span className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${share}%` }} /></span>
+          <span className="rf-num">{share}% do conteúdo visto</span>
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+function Sidebar() {
+  const today = useToday();
+  const due = useCollection('topics')?.filter(t => t.memory && t.memory.dueAt <= today).length ?? 0;
+  return (
+    <nav className="rf-sidebar" aria-label="Seções">
+      <span className="rf-sidebar-brand"><span className="rf-brand-mark" aria-hidden="true"><Icon name="review" size={16} /></span>ReviewFlow</span>
+      <GoalCard />
+      <div className="rf-sidebar-links">
+        {SIDEBAR.map(item => (
+          <NavLink key={item.path} to={`/${item.path}`} end={item.end} viewTransition>
+            <Icon name={item.icon} size={19} />
+            <span>{item.label}</span>
+            {item.path === 'revisar' && due > 0 && <span className="rf-badge rf-num">{due}</span>}
+          </NavLink>
+        ))}
+      </div>
+      <NavLink to="/ajustes" className="rf-sidebar-foot" viewTransition><Icon name="settings" size={19} /><span>Ajustes</span></NavLink>
+    </nav>
+  );
+}
+
 /**
- * iOS-style chrome: a translucent navigation bar whose small title appears once the page's large
- * title scrolls away, and a floating glass tab bar (bottom on phones, top centre on wide screens,
- * like iPadOS). There is no sidebar, so content gets the full width.
+ * Chrome in the idiom of Apple's apps. Phones: a translucent navigation bar and a floating tab bar
+ * with "Registrar estudo" in the middle. Wide screens: a sidebar with the goal, like iPadOS/macOS, and
+ * the register button always at the top right.
  */
 export function Shell() {
   const [compactTitle, setCompactTitle] = useState<string | null>(null);
@@ -44,29 +100,40 @@ export function Shell() {
     <NavTitleProvider value={setCompactTitle}>
       <OverlayProvider>
         <div className="rf-shell">
-          <header className="rf-navbar" data-compact={compactTitle !== null}>
-            <span className="rf-navbar-brand">ReviewFlow</span>
-            <span className="rf-navbar-title" aria-hidden="true">{compactTitle}</span>
-            <span className="rf-navbar-trailing">
-              <StorageStatus />
-              <NavLink to="/ajustes" className="rf-glass-circle" aria-label="Ajustes" viewTransition><Icon name="settings" /></NavLink>
-            </span>
-          </header>
+          <Sidebar />
+          <div className="rf-content">
+            <header className="rf-navbar" data-compact={compactTitle !== null}>
+              <span className="rf-navbar-brand">ReviewFlow</span>
+              <span className="rf-navbar-title" aria-hidden="true">{compactTitle}</span>
+              <span className="rf-navbar-trailing">
+                <StorageStatus />
+                <SearchButton />
+                <span className="rf-wide-only"><LogButton /></span>
+                <NavLink to="/ajustes" className="rf-glass-circle rf-narrow-only" aria-label="Ajustes" viewTransition><Icon name="settings" /></NavLink>
+              </span>
+            </header>
 
-          <main className="rf-main">
-            <Outlet />
-          </main>
+            <main className="rf-main">
+              <Outlet />
+            </main>
+          </div>
 
           <div className="rf-tabbar-dock">
             <nav className="rf-tabbar" aria-label="Seções">
-              {TABS.map(tab => (
+              {TABS.slice(0, 2).map(tab => (
+                <NavLink key={tab.path} to={`/${tab.path}`} viewTransition>
+                  <Icon name={tab.icon} size={22} />
+                  <span>{tab.label}</span>
+                </NavLink>
+              ))}
+              <LogButton compact />
+              {TABS.slice(2).map(tab => (
                 <NavLink key={tab.path} to={`/${tab.path}`} viewTransition>
                   <Icon name={tab.icon} size={22} />
                   <span>{tab.label}</span>
                 </NavLink>
               ))}
             </nav>
-            <SearchButton />
           </div>
         </div>
       </OverlayProvider>

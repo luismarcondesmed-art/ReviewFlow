@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
-import { newId, type Profile, type Subject, type WeeklyMinutes } from '../../domain/entities';
+import { DEFAULT_GOALS, type DailyGoals, newId, type Profile, type Subject, type WeeklyMinutes } from '../../domain/entities';
 import { accuracy, focusList, questionStats } from '../data/memory';
 import { useCollection } from '../data/useCollection';
 import { useProfile } from '../data/useProfile';
@@ -220,11 +220,11 @@ export function AppearanceControls() {
   );
 }
 
-function Stepper({ label, value, onChange, step = 15, max = 720 }: { label: string; value: number; onChange: (v: number) => void; step?: number; max?: number }) {
+function Stepper({ label, value, onChange, step = 15, max = 720, noun = 'tempo na' }: { label: string; value: number; onChange: (v: number) => void; step?: number; max?: number; noun?: string }) {
   return (
     <fieldset className="rf-stepper" aria-label={label}>
-      <button type="button" aria-label={`Menos tempo na ${label}`} onClick={() => onChange(Math.max(0, value - step))} disabled={value <= 0}>−</button>
-      <button type="button" aria-label={`Mais tempo na ${label}`} onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max}>+</button>
+      <button type="button" aria-label={`Menos ${noun} ${label}`} onClick={() => onChange(Math.max(0, value - step))} disabled={value <= 0}>−</button>
+      <button type="button" aria-label={`Mais ${noun} ${label}`} onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max}>+</button>
     </fieldset>
   );
 }
@@ -260,6 +260,34 @@ export function AjustesPage() {
             onBlur={e => { const name = e.target.value.trim() || undefined; if (name !== profile?.name) saveProfile({ name }); }}
           />
         </li>
+      </InsetGroup>
+
+      <InsetGroup id="objetivo" title="Objetivo" footer="A data da prova define o ritmo necessário no Hoje; as metas viram a lista “Metas de hoje”.">
+        <li className="rf-cell">
+          <label htmlFor="exam-name" className="rf-cell-label">Prova</label>
+          <input
+            id="exam-name" className="rf-cell-input" placeholder="Ex.: Residência · USP-SP" defaultValue={profile?.examName ?? ''} key={`exam-${profile?.updatedAt ?? 0}`}
+            onBlur={e => { const examName = e.target.value.trim() || undefined; if (examName !== profile?.examName) saveProfile({ examName }); }}
+          />
+        </li>
+        <li className="rf-cell">
+          <label htmlFor="exam-date" className="rf-cell-label">Data da prova</label>
+          <input id="exam-date" type="date" className="rf-cell-input" value={profile?.examDate ?? ''} onChange={e => saveProfile({ examDate: e.target.value || undefined })} />
+        </li>
+        {([
+          ['questions', 'Questões por dia', 5, 300],
+          ['newTopics', 'Temas novos por dia', 1, 20],
+          ['reviewLimit', 'Limite de revisões por dia', 5, 200],
+        ] as const).map(([key, label, step, max]) => {
+          const goals: DailyGoals = { ...DEFAULT_GOALS, ...profile?.goals };
+          return (
+            <li key={key} className="rf-cell">
+              <span className="rf-cell-stack"><span>{label}</span></span>
+              <span className="rf-cell-value rf-num">{goals[key]}</span>
+              <Stepper label={label.toLowerCase()} noun="" value={goals[key]} step={step} max={max} onChange={v => saveProfile({ goals: { ...goals, [key]: v } })} />
+            </li>
+          );
+        })}
       </InsetGroup>
 
       <InsetGroup id="tempo-title" title="Tempo de estudo por dia" footer={`${formatMinutes(weekTotal)} por semana. Usado na carga do dia, na meta da semana e para distribuir cronogramas prontos.`}>
