@@ -784,3 +784,38 @@ fieldset.rf-stepper { border: 0; margin: 0; padding: 0; min-width: 0; }
   .rf-agenda-day { min-height: 3rem; padding: 4px; }
   .rf-agenda-counts { font-size: .6rem; }
 }
+
+/* Focus timer pill in the top bar (stage 7) */
+.rf-timer-pill { display: inline-flex; align-items: center; gap: 6px; height: 2rem; padding: 0 .75rem; border-radius: var(--radius-full); background: var(--accent); color: var(--accent-ink); font-size: var(--text-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.rf-timer-pill[data-paused] { background: var(--surface-2); color: var(--ink); }
+.rf-timer-pill[data-over] { background: var(--ok); color: #fff; }
+.rf-now[data-paused] .rf-now-timer .rf-num { opacity: .55; }
+
+/* Tarefas do dia (stage 7) */
+.rf-tasks .rf-card-head { flex-wrap: wrap; }
+.rf-tasks-day { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; }
+.rf-tasks-day .rf-link-button { min-width: 4.5rem; text-align: center; font-weight: 600; text-transform: capitalize; }
+.rf-task-add { display: flex; gap: var(--s2); }
+.rf-task-add .rf-input { flex: 1; min-width: 0; }
+.rf-task-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.rf-task { display: flex; align-items: center; gap: var(--s3); min-height: 2.75rem; border-bottom: 1px solid var(--line); }
+.rf-task:last-child { border-bottom: 0; }
+.rf-task-title { flex: 1; min-width: 0; display: grid; border: 0; background: none; padding: var(--s2) 0; color: var(--ink); font: inherit; text-align: start; cursor: text; overflow-wrap: anywhere; }
+.rf-task[data-done] .rf-task-title { color: var(--ink-2); text-decoration: line-through; }
+.rf-task-since { font-size: var(--text-xs); color: var(--warn); }
+.rf-task-edit { flex: 1; min-width: 0; }
+.rf-late-actions { display: inline-flex; flex-wrap: wrap; gap: var(--s1); justify-content: flex-end; }
+.rf-card[data-complete] { box-shadow: inset 0 0 0 1.5px var(--ok); }
+
+/* Primeira vez (stage 7) */
+.rf-welcome { display: grid; gap: var(--s3); border: 1.5px solid var(--accent); }
+.rf-welcome .rf-card-head { flex-wrap: wrap; gap: var(--s2); }
+.rf-welcome .rf-card-head .rf-link-button { margin-inline-start: auto; }
+.rf-welcome-step { display: grid; gap: var(--s3); justify-items: start; }
+.rf-welcome-step > .rf-field-row { width: 100%; }
+.rf-welcome-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--s2); width: 100%; }
+.rf-welcome-options button { display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.rf-welcome-options button:hover { border-color: var(--accent); }
+.rf-welcome-options button svg { color: var(--accent); flex: none; }
+.rf-welcome-options span { display: grid; gap: 2px; }
+.rf-welcome-options small { color: var(--ink-2); font-size: var(--text-xs); }

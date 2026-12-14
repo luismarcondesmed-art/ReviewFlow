@@ -66,3 +66,10 @@ A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada
 - Exportar (`scheduleToFile` em `src/domain/schedule/toEntities.ts`) gera o formato de arquivo v1 a partir do cronograma salvo, usando o nome da matéria; importar o arquivo de volta reconstrói as mesmas aulas (teste de ida e volta).
 - Treino: o banco de questões é dado estático do app, não vai para o Firestore. As últimas 80 questões respondidas ficam em `localStorage` (`reviewflow3_treino_recent`) só para variar os blocos. O resultado entra como qualquer bloco de questões, por **Registrar estudo**.
 - Sem mudança nas regras do Firestore.
+
+## Etapa 7 (14/12/2026)
+
+- Coleção nova `tasks` (`users/{uid}/tasks`): `Task { id, title, date, done, doneAt?, order, createdAt, updatedAt }`. Exige a regra com `'tasks'` na lista de coleções de `firebase/firestore.rules`; o teste `src/domain/rules.test.ts` falha se a lista das regras e `COLLECTIONS` divergirem.
+- Tarefas não concluídas de dias anteriores aparecem hoje sem mudar a `date` salva (derivado em `tasksForDay`).
+- Cronômetro e bloco de foco ficam no `localStorage` do aparelho (`reviewflow3_timer` com `startedAt`, `pausedAt`, `pausedMs`, `blockMinutes`; `reviewflow3_focus_block`), não no Firestore. O tempo vira `StudySession` só ao registrar.
+- Primeira vez grava o `profile` (objetivo, data da prova, `weeklyMinutes`); "Agora não" fica em `reviewflow3_welcome_dismissed` no aparelho.

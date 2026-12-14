@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lesson, Review, StudySession, Topic } from '../../domain/entities';
-import { bestStreak, errorTotals, pace, pickNow, questionsBetween, questionsByDay, reviewForecast } from './plan';
+import { bestStreak, errorTotals, pace, pickNow, questionsBetween, questionsByDay, redistributeAll, reviewForecast } from './plan';
 
 const base = { createdAt: 0, updatedAt: 0 };
 const lesson = (id: string, extra: Partial<Lesson> = {}): Lesson =>
@@ -55,5 +55,26 @@ describe('study plan numbers', () => {
     expect(pickNow([topic('due', today)], todays, today)).toMatchObject({ kind: 'lesson' });
     expect(pickNow([topic('due', today)], todays, today, true)).toMatchObject({ kind: 'review', minutes: 30, questions: 10 });
     expect(pickNow([], [], today)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('redistributeAll', () => {
+  const week = [0, 120, 120, 120, 120, 120, 60] as const;
+  const lessons = [
+    lesson('c', { date: '2026-12-15', durationMinutes: 60, scheduleId: 's1', order: 2 }),
+    lesson('a', { date: '2026-12-10', durationMinutes: 60, scheduleId: 's1', order: 1 }),
+    lesson('b', { date: '2026-12-12', durationMinutes: 60, scheduleId: 's2', order: 1 }),
+    lesson('done', { date: '2026-12-09', status: 'done' }),
+    lesson('undated'),
+  ];
+
+  it('moves late lessons of every plan into one queue from today, keeping their order', () => {
+    const moved = redistributeAll(lessons, '2026-12-14', [...week]);
+    const date = new Map(moved.map(l => [l.id, l.date]));
+    expect(date.get('a')).toBe('2026-12-14');
+    expect(moved.some(l => l.id === 'done' || l.id === 'undated')).toBe(false);
+    const all = ['a', 'b', 'c'].map(id => date.get(id) ?? lessons.find(l => l.id === id)?.date ?? '');
+    expect([...all].sort()).toEqual(all);
+    expect(all.every(d => d >= '2026-12-14')).toBe(true);
   });
 });

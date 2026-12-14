@@ -1,5 +1,6 @@
 import { addDays, localDate } from '../../domain/dates';
-import type { ErrorCounts, ErrorReason, Lesson, LocalDate, Review, StudySession, Topic } from '../../domain/entities';
+import { replanDates } from '../../domain/edital/plan';
+import type { ErrorCounts, ErrorReason, Lesson, LocalDate, Review, StudySession, Topic, WeeklyMinutes } from '../../domain/entities';
 import { daysLate, retrievability } from './memory';
 
 // Numbers that measure the study against the goal: questions per day, pace to the exam, the review
@@ -110,4 +111,20 @@ export function pickNow(topics: Topic[], todaysLessons: Lesson[], today: LocalDa
   if (lesson) return { kind: 'lesson', lesson, minutes: lesson.durationMinutes ?? 50 };
   if (due[0]) return { kind: 'review', topic: due[0], minutes: 25, questions: 15, late: 0 };
   return { kind: 'none' };
+}
+
+/**
+ * New dates for every pending, dated lesson of every plan when some are late: one queue ordered by
+ * the current date (then plan order), placed from today on the days with study time. Lessons whose
+ * date does not change are left out.
+ */
+export function redistributeAll(lessons: Lesson[], today: LocalDate, weeklyMinutes: WeeklyMinutes) {
+  const queue = lessons
+    .filter(l => l.status === 'pending' && l.date)
+    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.order - b.order);
+  const dates = replanDates(queue, today, { weeklyMinutes });
+  return queue.flatMap(l => {
+    const date = dates.get(l.id);
+    return date && date !== l.date ? [{ ...l, date }] : [];
+  });
 }

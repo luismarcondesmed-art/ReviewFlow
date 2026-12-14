@@ -173,6 +173,16 @@ export interface Exam extends Entity {
   notes?: string;
 }
 
+/** A to-do for a day ("Tarefas do dia"). Unfinished tasks from earlier days carry over to today. */
+export interface Task extends Entity {
+  title: string;
+  date: LocalDate;
+  done: boolean;
+  doneAt?: number;
+  /** Position inside the day; grows as tasks are added. */
+  order: number;
+}
+
 export interface Deck extends Entity {
   title: string;
   description?: string;
@@ -199,11 +209,12 @@ export interface EntityTypes {
   exams: Exam;
   decks: Deck;
   cards: Card;
+  tasks: Task;
 }
 export type CollectionName = keyof EntityTypes;
 
 export const COLLECTIONS: readonly CollectionName[] = [
-  'profile', 'subjects', 'schedules', 'lessons', 'topics', 'sessions', 'reviews', 'exams', 'decks', 'cards',
+  'profile', 'subjects', 'schedules', 'lessons', 'topics', 'sessions', 'reviews', 'exams', 'decks', 'cards', 'tasks',
 ];
 
 export const PROFILE_ID = 'me';

@@ -243,3 +243,32 @@ test('builds a plan from scratch, practises questions on a lesson and sees it on
   await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Crase e regência/ })).toBeVisible();
 });
+
+test('first run, day tasks and a free focus session on Hoje', async ({ page }) => {
+  await page.goto('/nova/hoje');
+  const welcome = page.getByRole('region', { name: 'Bem-vindo ao ReviewFlow' });
+  await welcome.getByLabel('Objetivo').fill('Residência 2027');
+  await welcome.getByRole('button', { name: 'Continuar' }).click();
+  await welcome.getByLabel('Segunda a sexta').selectOption('180');
+  await welcome.getByRole('button', { name: 'Continuar' }).click();
+  await welcome.getByRole('button', { name: 'Só salvar por enquanto' }).click();
+  await expect(welcome).toBeHidden();
+  await expect(page.getByText('3 h de estudo')).toBeVisible();
+
+  const tasks = page.getByRole('region', { name: 'Tarefas' });
+  await tasks.getByLabel(/Nova tarefa/).fill('20 questões de Cardiologia');
+  await tasks.getByLabel(/Nova tarefa/).press('Enter');
+  await tasks.getByLabel(/Nova tarefa/).fill('Ler resumo');
+  await tasks.getByLabel(/Nova tarefa/).press('Enter');
+  await tasks.getByRole('checkbox', { name: '20 questões de Cardiologia' }).check();
+  await expect(tasks.getByText('1/2')).toBeVisible();
+  await tasks.getByRole('button', { name: 'Próximo dia' }).click();
+  await expect(tasks.getByText('Nada anotado para este dia.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Começar estudo livre' }).click();
+  await expect(page.getByText('ESTUDANDO AGORA')).toBeVisible();
+  await page.getByRole('button', { name: 'Pausar' }).click();
+  await expect(page.getByText('PAUSADO')).toBeVisible();
+  await page.getByRole('region', { name: 'Estudo livre' }).getByRole('button', { name: 'Parar e registrar' }).click();
+  await expect(page.getByRole('dialog', { name: 'Registrar estudo' })).toBeVisible();
+});
