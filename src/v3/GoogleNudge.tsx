@@ -53,7 +53,7 @@ export function GoogleNudge() {
   };
 
   return (
-    <section className="rf-card rf-span-2 rf-google-nudge" aria-labelledby="google-nudge-title">
+    <section className="rf-card rf-span-3 rf-google-nudge" aria-labelledby="google-nudge-title">
       <span className="rf-google-nudge-icon" aria-hidden="true"><Icon name="cloud" size={20} /></span>
       <div className="rf-google-nudge-body">
         <h2 id="google-nudge-title">Guarde seus dados na sua conta Google</h2>

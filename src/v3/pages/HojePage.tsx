@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
 import { DEFAULT_GOALS, defaultProfile, type Lesson, type Subject } from '../../domain/entities';
@@ -94,6 +94,13 @@ function BlockPicker() {
   );
 }
 
+/** Ring around the play button: block progress while a block runs, a lap per hour in free study. */
+function Dial({ progress, children }: { progress: number; children: ReactNode }) {
+  return <div className="rf-dial" style={{ '--p': Math.min(1, Math.max(0, progress)) } as CSSProperties}>{children}</div>;
+}
+
+const PLAY = <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>;
+
 function NowCard({ today, short, setShort }: { today: string; short: boolean; setShort: (v: boolean) => void }) {
   const navigate = useNavigate();
   const { openLog, openLesson } = useOverlays();
@@ -130,15 +137,15 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
         </div>
         <div className="rf-now-timer">
           <span className="rf-num" role="timer" aria-live="off" aria-label={left !== undefined ? `${clock(left)} restantes` : `${clock(elapsed)} estudados`}>{clock(left ?? elapsed)}</span>
-          {over ? (
-            <button type="button" className="rf-now-play" aria-label="Parar e registrar" onClick={stop}><Icon name="check" size={24} /></button>
-          ) : (
-            <button type="button" className="rf-now-play" aria-label={paused ? 'Retomar' : 'Pausar'} onClick={pauseOrResume}>
-              {paused
-                ? <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
-                : <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /></svg>}
-            </button>
-          )}
+          <Dial progress={timer.blockMinutes ? elapsed / (timer.blockMinutes * 60) : (elapsed % 3600) / 3600}>
+            {over ? (
+              <button type="button" className="rf-now-play" aria-label="Parar e registrar" onClick={stop}><Icon name="check" size={24} /></button>
+            ) : (
+              <button type="button" className="rf-now-play" aria-label={paused ? 'Retomar' : 'Pausar'} onClick={pauseOrResume}>
+                {paused ? PLAY : <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /></svg>}
+              </button>
+            )}
+          </Dial>
         </div>
         <div className="rf-now-links">
           <button type="button" onClick={stop}>Parar e registrar</button>
@@ -163,9 +170,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
         </div>
         <div className="rf-now-timer">
           <span className="rf-num">00:00</span>
-          <button type="button" className="rf-now-play" aria-label="Começar estudo livre" onClick={() => startFocus({ label: 'Estudo livre', kind: 'free' })}>
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
-          </button>
+          <Dial progress={0}><button type="button" className="rf-now-play" aria-label="Começar estudo livre" onClick={() => startFocus({ label: 'Estudo livre', kind: 'free' })}>{PLAY}</button></Dial>
         </div>
         <div className="rf-now-links">
           <BlockPicker />
@@ -188,9 +193,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
         </div>
         <div className="rf-now-timer">
           <span className="rf-num">00:00</span>
-          <button type="button" className="rf-now-play" aria-label="Começar a aula" onClick={() => startFocus({ label: l.title, lessonId: l.id, subjectId: l.subjectId, kind: 'theory' })}>
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
-          </button>
+          <Dial progress={0}><button type="button" className="rf-now-play" aria-label="Começar a aula" onClick={() => startFocus({ label: l.title, lessonId: l.id, subjectId: l.subjectId, kind: 'theory' })}>{PLAY}</button></Dial>
         </div>
         <div className="rf-now-links">
           <BlockPicker />
@@ -221,9 +224,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
       </div>
       <div className="rf-now-timer">
         <span className="rf-num">00:00</span>
-        <button type="button" className="rf-now-play" aria-label="Começar sessão" onClick={() => startFocus({ label: t.title, topicId: t.id, subjectId: t.subjectId, kind: 'questions' })}>
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
-        </button>
+        <Dial progress={0}><button type="button" className="rf-now-play" aria-label="Começar sessão" onClick={() => startFocus({ label: t.title, topicId: t.id, subjectId: t.subjectId, kind: 'questions' })}>{PLAY}</button></Dial>
       </div>
       <div className="rf-now-links">
         <BlockPicker />
@@ -242,9 +243,11 @@ function PaceCard({ today }: { today: string }) {
   const share = p.total ? Math.round((p.seen / p.total) * 100) : 0;
   if (p.status === 'no-goal') {
     return (
-      <section className="rf-card rf-pace" aria-labelledby="pace-title">
-        <h2 id="pace-title" className="rf-card-title">Ritmo até a prova</h2>
-        <p className="rf-pace-empty">Diga a data da prova e o app mostra se o seu ritmo dá conta do conteúdo.</p>
+      <section className="rf-card rf-pace rf-span-3" data-empty="true" aria-labelledby="pace-title">
+        <div className="rf-pace-lead">
+          <h2 id="pace-title" className="rf-card-title">Ritmo até a prova</h2>
+          <p className="rf-pace-empty">Diga a data da prova e o app mostra se o seu ritmo dá conta do conteúdo.</p>
+        </div>
         <Link to="/ajustes#objetivo" className="rf-btn rf-btn-primary" viewTransition>Definir objetivo</Link>
       </section>
     );
@@ -255,25 +258,27 @@ function PaceCard({ today }: { today: string }) {
     : p.current >= (p.needed ?? 0) * 0.7
       ? `Um pouco atrás. ${Math.max(1, Math.ceil((p.needed ?? 0) - p.current))} aula(s) a mais por semana recuperam o ritmo.`
       : `Bem atrás do necessário. Para fechar o conteúdo, aumente o tempo de estudo, priorize os temas essenciais ou reveja a data em Ajustes.`;
+  const tone = p.status === 'ahead' || p.status === 'done' ? 'ok' : 'warn';
   return (
-    <section className="rf-card rf-pace" aria-labelledby="pace-title">
-      <h2 id="pace-title" className="rf-card-title">Ritmo até a prova</h2>
-      <div className="rf-pace-head">
-        <div className="rf-pace-ring" style={{ background: `conic-gradient(var(--accent) 0 ${share}%, var(--surface-2) ${share}% 100%)` }} role="img" aria-label={`${share}% do conteúdo visto`}>
-          <span className="rf-num">{share}%</span>
+    <section className="rf-card rf-pace rf-span-3" aria-labelledby="pace-title">
+      <div className="rf-pace-lead">
+        <h2 id="pace-title" className="rf-card-title">Ritmo até a prova</h2>
+        <p className="rf-pace-days rf-num">{p.daysLeft !== undefined && p.daysLeft > 0 ? <>{p.daysLeft}<small> dias</small></> : '—'}</p>
+        <p className="rf-muted rf-small">{profile?.examDate ? `até ${longDate(profile.examDate)}` : ''}</p>
+      </div>
+      <div className="rf-pace-progress">
+        <div className="rf-pace-track" role="img" aria-label={`${share}% do conteúdo visto`} data-tone={tone}>
+          <span style={{ inlineSize: `${share}%` }} />
         </div>
-        <div>
-          <p className="rf-pace-days rf-num">{p.daysLeft !== undefined && p.daysLeft > 0 ? `${p.daysLeft} dias` : '—'}</p>
-          <p className="rf-muted rf-small">{profile?.examDate ? `até ${longDate(profile.examDate)}` : ''} · {p.seen} de {p.total} aulas</p>
-        </div>
+        <p className="rf-small"><strong className="rf-num">{share}%</strong> do conteúdo visto · <span className="rf-num">{p.seen} de {p.total}</span> aulas</p>
+        <p className="rf-pace-note" data-tone={tone}>{message}</p>
       </div>
       {p.needed !== undefined && p.status !== 'done' && (
         <dl className="rf-pace-rows">
-          <div><dt>Necessário</dt><dd className="rf-num">{num(p.needed)} aulas/semana</dd></div>
-          <div><dt>Seu ritmo (4 sem.)</dt><dd className="rf-num" data-tone={p.status === 'ahead' ? 'ok' : 'warn'}>{num(p.current)} aulas/semana</dd></div>
+          <div><dt>Necessário</dt><dd className="rf-num">{num(p.needed)}<small> aulas/sem.</small></dd></div>
+          <div><dt>Seu ritmo (4 sem.)</dt><dd className="rf-num" data-tone={tone}>{num(p.current)}<small> aulas/sem.</small></dd></div>
         </dl>
       )}
-      <p className="rf-pace-note" data-tone={p.status === 'ahead' || p.status === 'done' ? 'ok' : 'warn'}>{message}</p>
     </section>
   );
 }
@@ -294,33 +299,65 @@ function GoalsCard({ today }: { today: string }) {
   const newTopics = lessons.filter(l => l.status === 'done' && (l.doneAt ?? 0) >= startOfDay).length
     + topics.filter(t => t.lessonIds.length === 0 && t.createdAt >= startOfDay).length;
   const items = [
-    { label: `${due + reviewsDone} revisões`, value: reviewsDone, target: due + reviewsDone, text: `${reviewsDone}/${due + reviewsDone}` },
-    { label: `${goals.newTopics} tema(s) novo(s)`, value: newTopics, target: goals.newTopics, text: `${newTopics}/${goals.newTopics}` },
-    { label: `${goals.questions} questões`, value: questions, target: goals.questions, text: `${questions}/${goals.questions}` },
-    { label: `${formatMinutes(available)} de estudo`, value: minutes, target: available, text: formatMinutes(minutes) },
+    { label: `${due + reviewsDone} revisões`, value: reviewsDone, target: due + reviewsDone, text: `${reviewsDone}/${due + reviewsDone}`, colour: 'var(--ring-1)' },
+    { label: `${goals.newTopics} tema(s) novo(s)`, value: newTopics, target: goals.newTopics, text: `${newTopics}/${goals.newTopics}`, colour: 'var(--warn)' },
+    { label: `${goals.questions} questões`, value: questions, target: goals.questions, text: `${questions}/${goals.questions}`, colour: 'var(--ring-3)' },
+    { label: `${formatMinutes(available)} de estudo`, value: minutes, target: available, text: formatMinutes(minutes), colour: 'var(--ring-2)' },
   ].filter(g => g.target > 0);
   const done = items.filter(g => g.value >= g.target).length;
   const allDone = items.length > 0 && done === items.length;
   return (
-    <section className="rf-card" aria-labelledby="goals-title" data-complete={allDone || undefined}>
-      <div className="rf-card-head"><h2 id="goals-title" className="rf-card-title">Metas de hoje</h2><strong className="rf-num">{done} de {items.length}</strong></div>
-      <div className="rf-meter rf-meter-lg" aria-hidden="true"><span style={{ inlineSize: `${items.length ? (done / items.length) * 100 : 0}%` }} /></div>
+    <section className="rf-card rf-goals-card" aria-labelledby="goals-title" data-complete={allDone || undefined}>
+      <div className="rf-card-head"><h2 id="goals-title" className="rf-card-title">Metas de hoje</h2></div>
       {items.length === 0 ? <p className="rf-muted rf-small">Defina metas em Ajustes → Objetivo.</p> : (
-        <ul className="rf-goals">
-          {items.map(g => {
-            const ok = g.value >= g.target;
-            return (
-              <li key={g.label} data-done={ok}>
-                <span className="rf-goal-check" aria-hidden="true">{ok ? <Icon name="check" size={13} /> : null}</span>
-                <span>{g.label}</span>
-                <span className="rf-num">{ok ? 'feito' : g.text}</span>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="rf-goals-body">
+          <GoalRing items={items} done={done} />
+          <ul className="rf-goals">
+            {items.map(g => {
+              const ok = g.value >= g.target;
+              return (
+                <li key={g.label} data-done={ok} style={{ '--goal': g.colour } as CSSProperties}>
+                  <span className="rf-goal-check" aria-hidden="true">{ok ? <Icon name="check" size={12} /> : null}</span>
+                  <span>{g.label}</span>
+                  <span className="rf-num">{ok ? 'feito' : g.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
       {allDone && <p className="rf-pace-note" data-tone="ok" role="status"><strong>Metas de hoje cumpridas.</strong> O que vier agora é bônus; descansar também conta.</p>}
     </section>
+  );
+}
+
+const point = (r: number, deg: number) => {
+  const rad = ((deg - 90) * Math.PI) / 180;
+  return `${(60 + r * Math.cos(rad)).toFixed(2)} ${(60 + r * Math.sin(rad)).toFixed(2)}`;
+};
+const arc = (r: number, from: number, to: number) => `M ${point(r, from)} A ${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${point(r, to)}`;
+
+/** One ring split into a segment per goal; each segment fills with that goal's progress. */
+function GoalRing({ items, done }: { items: { label: string; value: number; target: number; colour: string }[]; done: number }) {
+  const gap = items.length > 1 ? 18 : 0; // Wider than the round caps, so segments never touch.
+  const span = 360 / items.length;
+  return (
+    <div className="rf-goal-ring">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        {items.map((g, i) => {
+          const from = i * span + gap / 2;
+          const to = (i + 1) * span - gap / 2;
+          const fill = Math.min(1, g.target ? g.value / g.target : 0);
+          return (
+            <g key={g.label}>
+              <path d={arc(50, from, to)} stroke={g.colour} className="rf-goal-track" />
+              {fill > 0 && <path d={arc(50, from, from + Math.max(1, (to - from) * fill))} stroke={g.colour} className="rf-goal-fill" />}
+            </g>
+          );
+        })}
+      </svg>
+      <p><strong className="rf-num">{done}<small>/{items.length}</small></strong><span>metas</span></p>
+    </div>
   );
 }
 
@@ -491,10 +528,10 @@ export function HojePage() {
         <WelcomeCard />
         <GoogleNudge />
         <NowCard today={today} short={short} setShort={setShort} />
-        <PaceCard today={today} />
         <GoalsCard today={today} />
-        <TasksCard today={today} />
+        <PaceCard today={today} />
         <ReviewsCard today={today} onOpen={openTopic} />
+        <TasksCard today={today} />
         <FocusCard today={today} onOpen={openTopic} />
 
         <div className="rf-dash-lessons rf-span-3">

@@ -181,7 +181,7 @@ export function ProgressoPage() {
         <section className="rf-widget rf-span-2" aria-labelledby="constancia-title">
           <span className="rf-widget-title" id="constancia-title"><Icon name="target" size={15} /> Constância em 30 dias</span>
           <p className="rf-widget-number rf-num">{month.studied}<small> de 30 dias</small></p>
-          <span className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${(month.studied / 30) * 100}%` }} /></span>
+          <span className="rf-meter rf-progress-meter" aria-hidden="true"><span style={{ inlineSize: `${(month.studied / 30) * 100}%` }} /></span>
           <p className="rf-widget-caption">{month.studied ? `${formatMinutes(month.minutes)} no total · ${formatMinutes(month.perStudyDay)} por dia estudado` : 'Nenhum estudo registrado no último mês.'}</p>
         </section>
 
