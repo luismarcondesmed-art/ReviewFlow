@@ -1,7 +1,8 @@
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type CSSProperties, type PointerEvent, type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
 import { DEFAULT_GOALS, defaultProfile, type Lesson, type Subject } from '../../domain/entities';
+import { deckCounts } from '../../domain/flashcards';
 import { PRIORITIES, type SchedulePriority } from '../../domain/schedule/format';
 import { accuracy, focusList, questionStats } from '../data/memory';
 import { bestStreak, pace, pickNow, questionsBetween, questionsByDay, redistributeAll, reviewForecast } from '../data/plan';
@@ -99,6 +100,13 @@ function Dial({ progress, children }: { progress: number; children: ReactNode })
   return <div className="rf-dial" style={{ '--p': Math.min(1, Math.max(0, progress)) } as CSSProperties}>{children}</div>;
 }
 
+/** Spotlight that follows the pointer inside the Agora card (CSS reads --mx/--my). */
+function trackPointer(e: PointerEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${Math.round(e.clientX - r.left)}px`);
+  e.currentTarget.style.setProperty('--my', `${Math.round(e.clientY - r.top)}px`);
+}
+
 const PLAY = <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>;
 
 function NowCard({ today, short, setShort }: { today: string; short: boolean; setShort: (v: boolean) => void }) {
@@ -111,6 +119,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
   const reviews = useCollection('reviews') ?? [];
   const lessons = useCollection('lessons');
   const subjects = useCollection('subjects');
+  const cards = useCollection('cards') ?? [];
   if (!topics || !lessons) return <section className="rf-now rf-span-2"><Skeleton lines={3} /></section>;
 
   const subjectName = (id?: string) => subjects?.find(s => s.id === id)?.name ?? id ?? '';
@@ -125,7 +134,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
     const over = left === 0;
     const eyebrow = over ? 'BLOCO CONCLUÍDO' : paused ? 'PAUSADO' : timer.blockMinutes ? `FOCO DE ${timer.blockMinutes} MIN` : 'ESTUDANDO AGORA';
     return (
-      <section className="rf-now rf-span-2" aria-labelledby="now-title" data-paused={paused || undefined}>
+      <section className="rf-now rf-span-2" onPointerMove={trackPointer} aria-labelledby="now-title" data-paused={paused || undefined} data-running={!paused && !over ? true : undefined} data-over={over || undefined}>
         <div className="rf-now-main">
           <p className="rf-now-eyebrow">{eyebrow}</p>
           <p id="now-title" className="rf-now-title">{timer.label}</p>
@@ -160,13 +169,15 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
   const now = pickNow(topics, todays, today, short);
   const stats = questionStats(topics, reviews);
 
+  const flashToday = deckCounts(cards, today).today;
+
   if (now.kind === 'none') {
     return (
-      <section className="rf-now rf-span-2" aria-labelledby="now-title">
+      <section className="rf-now rf-span-2" onPointerMove={trackPointer} aria-labelledby="now-title">
         <div className="rf-now-main">
           <p className="rf-now-eyebrow">AGORA</p>
           <p id="now-title" className="rf-now-title">Tudo em dia.</p>
-          <p className="rf-now-sub">Sem revisões pendentes nem aulas para hoje. Faça um bloco de questões ou adiante uma aula.</p>
+          <p className="rf-now-sub">{flashToday > 0 ? `Sem revisões nem aulas para hoje. Que tal os ${flashToday} flashcard(s) do dia?` : 'Sem revisões pendentes nem aulas para hoje. Faça um bloco de questões ou adiante uma aula.'}</p>
         </div>
         <div className="rf-now-timer">
           <span className="rf-num">00:00</span>
@@ -174,6 +185,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
         </div>
         <div className="rf-now-links">
           <BlockPicker />
+          {flashToday > 0 && <button type="button" onClick={() => navigate('/flashcards/estudar')}>Flashcards · {flashToday}</button>}
           <button type="button" onClick={() => openLog({ kind: 'questions' })}>Registrar estudo</button>
           <button type="button" onClick={() => navigate('/cronograma')}>Abrir o plano</button>
         </div>
@@ -184,7 +196,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
   if (now.kind === 'lesson') {
     const l = now.lesson;
     return (
-      <section className="rf-now rf-span-2" aria-labelledby="now-title">
+      <section className="rf-now rf-span-2" onPointerMove={trackPointer} aria-labelledby="now-title">
         <div className="rf-now-main">
           <p className="rf-now-eyebrow">AGORA · AULA DO DIA</p>
           <p id="now-title" className="rf-now-title">{l.title}</p>
@@ -212,7 +224,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
   const lastNotes = [...reviews].filter(r => r.targetId === t.id && r.notes).sort((a, b) => b.at - a.at)[0]?.notes;
   const meta = [subjectName(t.subjectId), now.late > 0 ? `atrasada ${now.late} dia${now.late > 1 ? 's' : ''}` : 'para hoje', acc !== undefined ? `acerto anterior ${Math.round(acc * 100)}%` : ''].filter(Boolean);
   return (
-    <section className="rf-now rf-span-2" aria-labelledby="now-title">
+    <section className="rf-now rf-span-2" onPointerMove={trackPointer} aria-labelledby="now-title">
       <div className="rf-now-main">
         <p className="rf-now-eyebrow">AGORA · REVISÃO COM QUESTÕES</p>
         <p id="now-title" className="rf-now-title">{t.title}</p>

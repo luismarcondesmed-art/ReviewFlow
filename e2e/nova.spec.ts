@@ -304,3 +304,34 @@ test('restores a backup, shows detailed progress and exports everything', async 
   await expect(bySubject.getByText('1 h 30')).toBeVisible();
   await expect(page.getByText('1 de 30 dias')).toBeVisible();
 });
+
+test('flashcards: create a deck, import cards, study and reschedule them', async ({ page }) => {
+  await page.goto('/nova/flashcards');
+  await page.getByLabel('Nome do baralho').first().fill('Farmacologia');
+  await page.getByRole('button', { name: 'Criar' }).click();
+  await expect(page.getByRole('heading', { name: 'Farmacologia', level: 1 })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Importar' }).click();
+  await page.getByLabel('Cartões para importar').fill('Antídoto do paracetamol ; N-acetilcisteína\nAntídoto da heparina\tProtamina\nsem separador');
+  await expect(page.getByText('2 cartões · 1 linha(s) sem frente e verso')).toBeVisible();
+  await page.getByRole('button', { name: 'Importar 2' }).click();
+  await expect(page.getByText('2 cartões importados, 1 linha(s) ignorada(s).')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Estudar 2' }).click();
+  await expect(page.getByText('Cartão 1 de 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Mostrar resposta' }).first().click();
+  await expect(page.getByText('N-acetilcisteína')).toBeVisible();
+  await page.getByRole('button', { name: /^De novo/ }).click();
+  await page.getByRole('button', { name: 'Mostrar resposta' }).first().click();
+  await page.getByRole('button', { name: /^Bom/ }).click();
+  // "De novo" brings the first card back once at the end of the session.
+  await expect(page.getByText('Cartão 3 de 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Mostrar resposta' }).first().click();
+  await page.getByRole('button', { name: /^Fácil/ }).click();
+  await expect(page.getByRole('heading', { name: 'Sessão concluída' })).toBeVisible();
+  await expect(page.getByText(/1 min de flashcards registrados/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Voltar' }).click();
+  await expect(page.locator('.rf-flash-due', { hasText: 'novo' })).toHaveCount(0);
+  await expect(page.locator('.rf-flash-due', { hasText: 'para hoje' })).toHaveCount(0);
+});

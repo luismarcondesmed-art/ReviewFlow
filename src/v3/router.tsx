@@ -11,6 +11,7 @@ import { SimuladosPage } from './pages/SimuladosPage';
 import { HojePage } from './pages/HojePage';
 import { AjustesPage, ProgressoPage } from './pages/placeholders';
 import { VisualPage } from './pages/VisualPage';
+import { DeckPage, FlashcardsPage, FlashStudyPage } from './pages/FlashcardsPage';
 
 export const BASENAME = '/nova';
 
@@ -31,6 +32,10 @@ export const router = createBrowserRouter([
       { path: 'revisar', element: <RevisarPage /> },
       { path: 'revisar/banco', element: <BancoPage /> },
       { path: 'caderno', element: <CadernoPage /> },
+      { path: 'flashcards', element: <FlashcardsPage /> },
+      { path: 'flashcards/estudar', element: <FlashStudyPage /> },
+      { path: 'flashcards/:deckId', element: <DeckPage /> },
+      { path: 'flashcards/:deckId/estudar', element: <FlashStudyPage /> },
       { path: 'progresso', element: <ProgressoPage /> },
       { path: 'ajustes', element: <AjustesPage /> },
       { path: 'visual', element: <VisualPage /> },

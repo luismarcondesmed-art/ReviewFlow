@@ -26,7 +26,7 @@ export function firstStudy(topicId: string, at = Date.now()): Review {
 export interface ReviewInput { rating: ReviewRating; correct?: number; total?: number; notes?: string; durationSeconds?: number; errors?: ErrorCounts; quiet?: boolean }
 
 export interface SessionInput {
-  kind: SessionKind; minutes: number; subjectId?: string; topicId?: string; lessonId?: string;
+  kind: SessionKind; minutes: number; subjectId?: string; topicId?: string; lessonId?: string; deckId?: string;
   questions?: { correct: number; total: number }; errors?: ErrorCounts; notes?: string; reviewId?: string;
 }
 
@@ -86,7 +86,7 @@ export function useStudyActions() {
       const session: StudySession = {
         id: newId(), createdAt: at, updatedAt: at, date: localDate(new Date(at)), kind: input.kind, minutes: Math.max(0, Math.round(input.minutes)),
         ...(input.subjectId ? { subjectId: input.subjectId } : {}), ...(input.topicId ? { topicId: input.topicId } : {}),
-        ...(input.lessonId ? { lessonId: input.lessonId } : {}), ...(input.questions?.total ? { questions: input.questions } : {}),
+        ...(input.lessonId ? { lessonId: input.lessonId } : {}), ...(input.deckId ? { deckId: input.deckId } : {}), ...(input.questions?.total ? { questions: input.questions } : {}),
         ...(errors ? { errors } : {}), ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
         ...(input.reviewId ? { reviewId: input.reviewId } : {}),
       };

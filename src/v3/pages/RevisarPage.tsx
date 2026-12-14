@@ -1,3 +1,4 @@
+import { deckCounts } from '../../domain/flashcards';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { addDays } from '../../domain/dates';
@@ -136,6 +137,7 @@ export function RevisarPage() {
   const reviews = useCollection('reviews');
   const subjects = useCollection('subjects');
   const lessons = useCollection('lessons');
+  const flash = deckCounts(useCollection('cards') ?? [], today);
   const study = useStudyActions();
   const sheet = useReviewSheet();
   const [adding, setAdding] = useState(false);
@@ -185,6 +187,12 @@ export function RevisarPage() {
           <p className="rf-widget-caption">temas estudados</p>
         </Widget>
       </div>
+
+      <Link to={flash.today > 0 ? '/flashcards/estudar' : '/flashcards'} className="rf-flash-strip" viewTransition data-due={flash.today > 0 || undefined}>
+        <Icon name="cards" size={20} />
+        <span><strong>Flashcards</strong> {flash.total === 0 ? 'Crie um baralho para revisar fatos rápidos.' : flash.today > 0 ? `${flash.today} para hoje` : 'tudo em dia'}</span>
+        <Icon name="chevronRight" size={16} />
+      </Link>
 
       <InsetGroup id="hoje-rev-title" title="Para hoje" trailing={due.length ? <span className="rf-count">{due.length}</span> : undefined}
         footer={due.length ? 'Resolva um bloco de questões do tema (10 a 20 é um bom número) e registre o acerto.' : undefined}>
