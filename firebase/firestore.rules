@@ -13,7 +13,7 @@ service cloud.firestore {
       }
       function validWrite() {
         let data = request.resource.data;
-        return collection in ['profile', 'subjects', 'schedules', 'lessons', 'topics', 'sessions', 'reviews', 'exams', 'decks', 'cards']
+        return collection in ['profile', 'subjects', 'schedules', 'lessons', 'topics', 'sessions', 'reviews', 'exams', 'decks', 'cards', 'tasks']
           && docId.size() <= 300
           && data.id == docId
           && data.createdAt is int && data.updatedAt is int

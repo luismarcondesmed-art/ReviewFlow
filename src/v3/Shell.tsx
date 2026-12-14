@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { pace } from './data/plan';
+import { TimerPill } from './FocusTimer';
 import { useRepository } from './data/RepositoryProvider';
 import { useCollection } from './data/useCollection';
 import { useProfile } from './data/useProfile';
@@ -106,6 +107,7 @@ export function Shell() {
               <span className="rf-navbar-brand">ReviewFlow</span>
               <span className="rf-navbar-title" aria-hidden="true">{compactTitle}</span>
               <span className="rf-navbar-trailing">
+                <TimerPill />
                 <StorageStatus />
                 <SearchButton />
                 <span className="rf-wide-only"><LogButton /></span>

@@ -1,20 +1,24 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
-import { DEFAULT_GOALS, type Lesson, type Subject } from '../../domain/entities';
+import { DEFAULT_GOALS, defaultProfile, type Lesson, type Subject } from '../../domain/entities';
 import { PRIORITIES, type SchedulePriority } from '../../domain/schedule/format';
 import { accuracy, focusList, questionStats } from '../data/memory';
-import { bestStreak, pace, pickNow, questionsBetween, questionsByDay, reviewForecast } from '../data/plan';
+import { bestStreak, pace, pickNow, questionsBetween, questionsByDay, redistributeAll, reviewForecast } from '../data/plan';
 import { activeDays, availableOn, currentWeek, minutesOn, overdue, streak } from '../data/stats';
-import { clock, startTimer, stopTimer, useElapsed, useTimer } from '../data/timer';
+import { type BlockChoice, clock, extendBlock, pauseOrResume, setBlockChoice, startFocus, stopTimer, useBlockChoice, useElapsed, useTimer } from '../data/timer';
+import { useRepository } from '../data/RepositoryProvider';
 import { useCollection } from '../data/useCollection';
 import { useLessonActions } from '../data/useLessonActions';
 import { useProfile } from '../data/useProfile';
 import { useToday } from '../data/useToday';
 import { useOverlays } from '../overlays';
+import { TasksCard } from '../TasksCard';
+import { WelcomeCard } from '../Welcome';
 import { InsetGroup, LargeTitle, SwipeRow } from '../ui/apple';
 import { Button, formatMinutes, Help, Priority, Skeleton, SubjectChip, subjectColour } from '../ui/components';
 import { Icon } from '../ui/Icon';
+import { useToast } from '../ui/toast';
 import { ReviewSheet, useReviewSheet } from './RevisarPage';
 
 const priorityRank = (l: Lesson) => (l.priority ? PRIORITIES.indexOf(l.priority) : PRIORITIES.indexOf('medium'));
@@ -71,6 +75,24 @@ const delta = (now: number, before: number, unit = '') => {
 };
 
 /** "Agora": the single most useful thing to do, with the focus timer. */
+const BLOCKS: { value: BlockChoice; label: string }[] = [{ value: 0, label: 'livre' }, { value: 25, label: '25 min' }, { value: 50, label: '50 min' }];
+
+/** Cycles the focus block used by the play button: open-ended, 25 or 50 minutes. */
+function BlockPicker() {
+  const block = useBlockChoice();
+  const i = BLOCKS.findIndex(b => b.value === block);
+  const next = BLOCKS[(i + 1) % BLOCKS.length];
+  return (
+    <button type="button" aria-label={`Foco: ${BLOCKS[i].label}. Trocar para ${next.label}`} onClick={() => {
+      setBlockChoice(next.value);
+      // Ask once, from this click, so the end of a block can notify even with the tab in the background.
+      if (next.value && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+    }}>
+      Foco: {BLOCKS[i].label}
+    </button>
+  );
+}
+
 function NowCard({ today, short, setShort }: { today: string; short: boolean; setShort: (v: boolean) => void }) {
   const navigate = useNavigate();
   const { openLog, openLesson } = useOverlays();
@@ -86,23 +108,40 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
   const subjectName = (id?: string) => subjects?.find(s => s.id === id)?.name ?? id ?? '';
   const stop = () => {
     const done = stopTimer();
-    if (done) openLog({ kind: done.kind, topicId: done.topicId, lessonId: done.lessonId, subjectId: done.subjectId, minutes: done.minutes });
+    if (done) openLog({ kind: done.kind === 'free' ? undefined : done.kind, topicId: done.topicId, lessonId: done.lessonId, subjectId: done.subjectId, minutes: done.minutes });
   };
 
   if (timer) {
+    const paused = timer.pausedAt !== undefined;
+    const left = timer.blockMinutes ? Math.max(0, timer.blockMinutes * 60 - elapsed) : undefined;
+    const over = left === 0;
+    const eyebrow = over ? 'BLOCO CONCLUÍDO' : paused ? 'PAUSADO' : timer.blockMinutes ? `FOCO DE ${timer.blockMinutes} MIN` : 'ESTUDANDO AGORA';
     return (
-      <section className="rf-now rf-span-2" aria-labelledby="now-title">
+      <section className="rf-now rf-span-2" aria-labelledby="now-title" data-paused={paused || undefined}>
         <div className="rf-now-main">
-          <p className="rf-now-eyebrow">ESTUDANDO AGORA</p>
+          <p className="rf-now-eyebrow">{eyebrow}</p>
           <p id="now-title" className="rf-now-title">{timer.label}</p>
-          <p className="rf-now-sub">{subjectName(timer.subjectId)}</p>
+          <p className="rf-now-sub">
+            {over ? `${Math.round(elapsed / 60)} min de foco. Faça uma pausa curta ou registre o que estudou.`
+              : left !== undefined ? `${clock(elapsed)} estudados${subjectName(timer.subjectId) ? ` · ${subjectName(timer.subjectId)}` : ''}`
+              : subjectName(timer.subjectId)}
+          </p>
         </div>
         <div className="rf-now-timer">
-          <span className="rf-num" role="timer" aria-live="off">{clock(elapsed)}</span>
-          <button type="button" className="rf-now-play" aria-label="Parar e registrar" onClick={stop}><Icon name="check" size={24} /></button>
+          <span className="rf-num" role="timer" aria-live="off" aria-label={left !== undefined ? `${clock(left)} restantes` : `${clock(elapsed)} estudados`}>{clock(left ?? elapsed)}</span>
+          {over ? (
+            <button type="button" className="rf-now-play" aria-label="Parar e registrar" onClick={stop}><Icon name="check" size={24} /></button>
+          ) : (
+            <button type="button" className="rf-now-play" aria-label={paused ? 'Retomar' : 'Pausar'} onClick={pauseOrResume}>
+              {paused
+                ? <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
+                : <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /></svg>}
+            </button>
+          )}
         </div>
         <div className="rf-now-links">
           <button type="button" onClick={stop}>Parar e registrar</button>
+          {over && <button type="button" onClick={extendBlock}>Mais um bloco</button>}
           <button type="button" onClick={() => stopTimer()}>Descartar</button>
         </div>
       </section>
@@ -121,7 +160,14 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
           <p id="now-title" className="rf-now-title">Tudo em dia.</p>
           <p className="rf-now-sub">Sem revisões pendentes nem aulas para hoje. Faça um bloco de questões ou adiante uma aula.</p>
         </div>
+        <div className="rf-now-timer">
+          <span className="rf-num">00:00</span>
+          <button type="button" className="rf-now-play" aria-label="Começar estudo livre" onClick={() => startFocus({ label: 'Estudo livre', kind: 'free' })}>
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
+          </button>
+        </div>
         <div className="rf-now-links">
+          <BlockPicker />
           <button type="button" onClick={() => openLog({ kind: 'questions' })}>Registrar estudo</button>
           <button type="button" onClick={() => navigate('/cronograma')}>Abrir o plano</button>
         </div>
@@ -141,11 +187,12 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
         </div>
         <div className="rf-now-timer">
           <span className="rf-num">00:00</span>
-          <button type="button" className="rf-now-play" aria-label="Começar a aula" onClick={() => startTimer({ label: l.title, lessonId: l.id, subjectId: l.subjectId, kind: 'theory' })}>
+          <button type="button" className="rf-now-play" aria-label="Começar a aula" onClick={() => startFocus({ label: l.title, lessonId: l.id, subjectId: l.subjectId, kind: 'theory' })}>
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
           </button>
         </div>
         <div className="rf-now-links">
+          <BlockPicker />
           <button type="button" onClick={() => actions.complete(l)}>Concluir aula</button>
           <button type="button" onClick={() => openLesson(l.id)}>Detalhes</button>
           <button type="button" onClick={() => setShort(!short)}>{short ? 'Tenho tempo' : 'Tenho só 30 min'}</button>
@@ -173,11 +220,12 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
       </div>
       <div className="rf-now-timer">
         <span className="rf-num">00:00</span>
-        <button type="button" className="rf-now-play" aria-label="Começar sessão" onClick={() => startTimer({ label: t.title, topicId: t.id, subjectId: t.subjectId, kind: 'questions' })}>
+        <button type="button" className="rf-now-play" aria-label="Começar sessão" onClick={() => startFocus({ label: t.title, topicId: t.id, subjectId: t.subjectId, kind: 'questions' })}>
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
         </button>
       </div>
       <div className="rf-now-links">
+        <BlockPicker />
         <button type="button" onClick={() => setShort(!short)}>{short ? 'Tenho tempo' : 'Tenho só 30 min'}</button>
         <button type="button" onClick={() => openLog({ kind: 'questions', topicId: t.id })}>Registrar sem cronômetro</button>
         <button type="button" onClick={() => navigate('/revisar')}>Escolher outro</button>
@@ -251,8 +299,9 @@ function GoalsCard({ today }: { today: string }) {
     { label: `${formatMinutes(available)} de estudo`, value: minutes, target: available, text: formatMinutes(minutes) },
   ].filter(g => g.target > 0);
   const done = items.filter(g => g.value >= g.target).length;
+  const allDone = items.length > 0 && done === items.length;
   return (
-    <section className="rf-card" aria-labelledby="goals-title">
+    <section className="rf-card" aria-labelledby="goals-title" data-complete={allDone || undefined}>
       <div className="rf-card-head"><h2 id="goals-title" className="rf-card-title">Metas de hoje</h2><strong className="rf-num">{done} de {items.length}</strong></div>
       <div className="rf-meter rf-meter-lg" aria-hidden="true"><span style={{ inlineSize: `${items.length ? (done / items.length) * 100 : 0}%` }} /></div>
       {items.length === 0 ? <p className="rf-muted rf-small">Defina metas em Ajustes → Objetivo.</p> : (
@@ -269,6 +318,7 @@ function GoalsCard({ today }: { today: string }) {
           })}
         </ul>
       )}
+      {allDone && <p className="rf-pace-note" data-tone="ok" role="status"><strong>Metas de hoje cumpridas.</strong> O que vier agora é bônus; descansar também conta.</p>}
     </section>
   );
 }
@@ -406,6 +456,9 @@ function ForecastCard({ today }: { today: string }) {
 
 export function HojePage() {
   const today = useToday();
+  const { repo } = useRepository();
+  const toast = useToast();
+  const profile = useProfile()?.profile;
   const actions = useLessonActions();
   const lessons = useCollection('lessons');
   const subjects = useCollection('subjects');
@@ -420,14 +473,25 @@ export function HojePage() {
   const openTopic = (id: string) => sheet.open(topics?.find(t => t.id === id) ?? null);
   const dateLabel = new Date(`${today}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
+  function redistribute() {
+    if (!lessons) return;
+    const moved = redistributeAll(lessons, today, (profile ?? defaultProfile(0)).weeklyMinutes);
+    if (moved.length === 0) return;
+    const before = lessons.filter(l => moved.some(m => m.id === l.id));
+    repo.put('lessons', moved.map(l => ({ ...l, updatedAt: Date.now() })));
+    toast({ message: `${moved.length} aula(s) com data nova a partir de hoje`, undo: () => repo.put('lessons', before) });
+  }
+
   return (
     <div className="rf-page rf-today">
       <LargeTitle title="Hoje" eyebrow={dateLabel} />
 
       <div className="rf-dash">
+        <WelcomeCard />
         <NowCard today={today} short={short} setShort={setShort} />
         <PaceCard today={today} />
         <GoalsCard today={today} />
+        <TasksCard today={today} />
         <ReviewsCard today={today} onOpen={openTopic} />
         <FocusCard today={today} onOpen={openTopic} />
 
@@ -435,7 +499,13 @@ export function HojePage() {
           {late.length > 0 && (
             <InsetGroup
               id="atrasadas-title" title="Aulas atrasadas"
-              trailing={<Button variant="ghost" onClick={() => { for (const l of late) actions.postpone(l); }}>Passar para amanhã</Button>}
+              trailing={
+                <span className="rf-late-actions">
+                  <Button variant="ghost" onClick={redistribute}>Redistribuir</Button>
+                  <Button variant="ghost" onClick={() => { for (const l of late) actions.postpone(l); }}>Passar para amanhã</Button>
+                </span>
+              }
+              footer="Redistribuir põe todas as aulas pendentes, de todos os planos, em fila a partir de hoje nos dias com tempo livre."
             >
               {late.slice(0, 5).map(l => <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} showDate />)}
             </InsetGroup>
