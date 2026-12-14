@@ -1,7 +1,7 @@
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { type Backup, buildBackup, countRows, parseBackup, planRestore, type RestorePlan } from '../domain/backup';
 import { localDate } from '../domain/dates';
-import { type AccountInfo, currentAccount, linkGoogle, signOutAccount, switchToGoogle } from './data/account';
+import { type AccountInfo, currentAccount, linkGoogle, signOutAccount, switchToGoogle, clearPendingSwitch, peekPendingSwitch } from './data/account';
 import { readAll, restoreBackup, settle } from './data/backupIO';
 import { firebaseConfig } from './data/firebaseConfig';
 import { useRepository } from './data/RepositoryProvider';
@@ -42,10 +42,13 @@ function AccountRow() {
   const [info, setInfo] = useState<AccountInfo>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [inUse, setInUse] = useState<InUse>();
+  const [inUse, setInUse] = useState<InUse | undefined>(peekPendingSwitch);
   const [confirmOut, setConfirmOut] = useState(false);
 
-  useEffect(() => { currentAccount().then(setInfo, () => undefined); }, []);
+  useEffect(() => { currentAccount().then(setInfo, () => undefined); clearPendingSwitch(); }, []);
+  useEffect(() => {
+    if (inUse) document.getElementById('conta-title')?.scrollIntoView({ block: 'start' });
+  }, [inUse]);
 
   const connect = async () => {
     setBusy(true);

@@ -76,3 +76,11 @@ export async function signOutAccount() {
   const { auth, mod } = await firebaseAuth();
   await mod.signOut(auth);
 }
+
+// A Google account found "in use" outside Ajustes (the shortcut on Hoje) is handed to the account
+// section, which asks whether to bring this device's data along.
+let pendingSwitch: { credential: OAuthCredential; email?: string } | undefined;
+export const setPendingSwitch = (value: typeof pendingSwitch) => { pendingSwitch = value; };
+// Read without clearing (state initialisers may run twice in development); clear once mounted.
+export const peekPendingSwitch = () => pendingSwitch;
+export const clearPendingSwitch = () => { pendingSwitch = undefined; };
