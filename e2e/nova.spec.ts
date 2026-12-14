@@ -24,9 +24,12 @@ test('unknown routes fall back to Hoje', async ({ page }) => {
   await expect(page).toHaveURL(/\/nova\/hoje$/);
 });
 
+const openAccountMenu = (page: import('@playwright/test').Page) => page.locator('.rf-account-menu > button:visible').first().click();
+
 test('settings show the default profile', async ({ page }) => {
   await page.goto('/nova/ajustes');
-  await expect(page.getByText('Local, só nesta aba')).toBeVisible();
+  await openAccountMenu(page);
+  await expect(page.getByRole('dialog', { name: 'Conta e dados' }).getByText('Local, só nesta aba')).toBeVisible();
   await expect(page.getByText('90%', { exact: true })).toBeVisible();
 });
 
@@ -283,6 +286,7 @@ test('restores a backup, shows detailed progress and exports everything', async 
     },
   };
   await page.goto('/nova/ajustes');
+  await openAccountMenu(page);
   await page.locator('.rf-file-btn input').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
   await expect(page.getByText('2 item(ns) novo(s)')).toBeVisible();
   await page.getByRole('button', { name: 'Restaurar', exact: true }).click();
@@ -292,6 +296,7 @@ test('restores a backup, shows detailed progress and exports everything', async 
   await page.getByRole('button', { name: 'Exportar tudo' }).click();
   expect((await download).suggestedFilename()).toMatch(/^reviewflow-backup-\d{4}-\d{2}-\d{2}\.json$/);
 
+  await page.keyboard.press('Escape'); // Close the account menu, which can cover the sidebar links.
   // A reload would empty the in-memory store, so navigate inside the app.
   await page.locator('a[href="/nova/progresso"]:visible').first().click();
   const bySubject = page.getByRole('region', { name: 'Tempo por matéria · 30 dias' });

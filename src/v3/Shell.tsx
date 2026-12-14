@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
+import { AccountMenu } from './AccountSection';
 import { pace } from './data/plan';
 import { TimerPill } from './FocusTimer';
 import { useRepository } from './data/RepositoryProvider';
@@ -85,6 +86,7 @@ function Sidebar() {
           </NavLink>
         ))}
       </div>
+      <AccountMenu place="sidebar" />
       <NavLink to="/ajustes" className="rf-sidebar-foot" viewTransition><Icon name="settings" size={19} /><span>Ajustes</span></NavLink>
     </nav>
   );
@@ -111,6 +113,7 @@ export function Shell() {
                 <StorageStatus />
                 <SearchButton />
                 <span className="rf-wide-only"><LogButton /></span>
+                <span className="rf-narrow-only"><AccountMenu place="navbar" /></span>
                 <NavLink to="/ajustes" className="rf-glass-circle rf-narrow-only" aria-label="Ajustes" viewTransition><Icon name="settings" /></NavLink>
               </span>
             </header>

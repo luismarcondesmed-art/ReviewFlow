@@ -1,19 +1,24 @@
-import { type ChangeEvent, useEffect, useState } from 'react';
+import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import { type Backup, buildBackup, countRows, parseBackup, planRestore, type RestorePlan } from '../domain/backup';
 import { localDate } from '../domain/dates';
-import { type AccountInfo, currentAccount, linkGoogle, signOutAccount, switchToGoogle, clearPendingSwitch, peekPendingSwitch } from './data/account';
+import { type AccountInfo, clearPendingSwitch, currentAccount, linkGoogle, peekPendingSwitch, signOutAccount, switchToGoogle } from './data/account';
 import { readAll, restoreBackup, settle } from './data/backupIO';
 import { firebaseConfig } from './data/firebaseConfig';
 import { useRepository } from './data/RepositoryProvider';
-import { InsetGroup } from './ui/apple';
 import { Button } from './ui/components';
+import { Icon } from './ui/Icon';
 import { useToast } from './ui/toast';
 
-// "Conta e dados" in Ajustes: Google login on top of the anonymous account, and a whole-account
-// backup file (export, and a restore that only adds or updates).
+// "Conta e dados": a dropdown in the sidebar (and an icon in the phone navbar) with the Google login
+// on top of the anonymous account and the whole-account backup (export, and a restore that only adds
+// or updates).
 
 const LAST_BACKUP_KEY = 'reviewflow3_last_backup';
-const shortDate = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
+const OPEN_EVENT = 'reviewflow3:account-menu';
+const shortDate = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '');
+
+/** Opens the menu from elsewhere (the Google shortcut on Hoje). */
+export const openAccountMenu = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -24,38 +29,72 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function AccountSection() {
+function useAccount() {
   const { mode } = useRepository();
+  const [info, setInfo] = useState<AccountInfo>();
+  useEffect(() => { if (mode === 'cloud') currentAccount().then(setInfo, () => undefined); }, [mode]);
+  return { mode, info, setInfo };
+}
+
+/** `place`: "sidebar" opens upward from the sidebar foot; "navbar" is the phone icon button. */
+export function AccountMenu({ place }: { place: 'sidebar' | 'navbar' }) {
+  const { mode, info, setInfo } = useAccount();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const status = mode === 'local' ? 'Local, só nesta aba' : !info ? 'Nuvem' : info.anonymous ? 'Anônima, só neste aparelho' : info.email ?? info.name ?? 'Google';
+
+  useEffect(() => {
+    const show = () => { if (root.current?.offsetParent) setOpen(true); };
+    window.addEventListener(OPEN_EVENT, show);
+    return () => window.removeEventListener(OPEN_EVENT, show);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+
   return (
-    <InsetGroup id="conta-title" title="Conta e dados">
-      <li className="rf-cell"><span>Armazenamento</span><span className="rf-cell-value">{mode === 'cloud' ? 'Nuvem, funciona offline' : 'Local, só nesta aba'}</span></li>
-      {mode === 'cloud' && <AccountRow />}
-      <BackupRows />
-    </InsetGroup>
+    <div className={`rf-account-menu rf-account-menu-${place}`} ref={root}>
+      <button
+        type="button" className={place === 'navbar' ? 'rf-glass-circle' : 'rf-account-trigger'}
+        aria-expanded={open} aria-controls={panelId} aria-label={place === 'navbar' ? 'Conta e dados' : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="cloud" size={place === 'navbar' ? 20 : 19} />
+        {place === 'sidebar' && <span className="rf-account-trigger-text"><span>Conta e dados</span><small>{status}</small></span>}
+      </button>
+      {open && (
+        <div className="rf-account-panel" id={panelId} role="dialog" aria-label="Conta e dados">
+          <p className="rf-account-status"><Icon name={mode === 'local' ? 'cloudOff' : 'cloud'} size={15} /> {status}</p>
+          {mode === 'cloud' && info && <AccountActions info={info} onChange={setInfo} />}
+          <BackupActions />
+        </div>
+      )}
+    </div>
   );
 }
 
 type InUse = { credential: Parameters<typeof switchToGoogle>[0]; email?: string };
 
-function AccountRow() {
+function AccountActions({ info, onChange }: { info: AccountInfo; onChange: (info: AccountInfo) => void }) {
   const { repo } = useRepository();
-  const [info, setInfo] = useState<AccountInfo>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [inUse, setInUse] = useState<InUse | undefined>(peekPendingSwitch);
   const [confirmOut, setConfirmOut] = useState(false);
-
-  useEffect(() => { currentAccount().then(setInfo, () => undefined); clearPendingSwitch(); }, []);
-  useEffect(() => {
-    if (inUse) document.getElementById('conta-title')?.scrollIntoView({ block: 'start' });
-  }, [inUse]);
+  useEffect(() => { clearPendingSwitch(); }, []);
 
   const connect = async () => {
     setBusy(true);
     setError(undefined);
     const result = await linkGoogle();
     setBusy(false);
-    if (result.kind === 'linked') setInfo(result.info);
+    if (result.kind === 'linked') onChange(result.info);
     else if (result.kind === 'in-use') setInUse({ credential: result.credential, email: result.email });
     else if (result.kind === 'error') setError(result.message);
   };
@@ -70,8 +109,7 @@ function AccountRow() {
         // The account changed (new uid): open a repository on it and merge this device's data in.
         const { createFirestoreRepository } = await import('../data/firestoreRepository');
         const next = await createFirestoreRepository(firebaseConfig());
-        const result = await restoreBackup(next.repo, buildBackup(mine, Date.now()));
-        await settle(result.synced);
+        await settle((await restoreBackup(next.repo, buildBackup(mine, Date.now()))).synced);
       }
       location.reload();
     } catch (e) {
@@ -87,53 +125,36 @@ function AccountRow() {
     location.reload();
   };
 
-  if (!info) return <li className="rf-cell"><span>Conta</span><span className="rf-cell-value">Carregando…</span></li>;
-
-  if (inUse) {
-    return (
-      <li className="rf-cell rf-cell-column rf-account">
-        <strong>{inUse.email ?? 'Essa conta Google'} já tem dados do ReviewFlow</strong>
-        <p className="rf-cell-note">Ela foi usada em outro aparelho. Ao entrar, você passa a ver os dados dela. Os dados deste aparelho podem ir junto: nada é apagado, e quando o mesmo item existe nos dois, fica a versão editada por último.</p>
-        <div className="rf-account-actions">
-          <Button variant="primary" busy={busy} onClick={() => enter(true)}>Juntar e entrar</Button>
-          <Button busy={busy} onClick={() => enter(false)}>Entrar sem os dados daqui</Button>
-          <Button variant="ghost" disabled={busy} onClick={() => setInUse(undefined)}>Cancelar</Button>
-        </div>
-      </li>
-    );
-  }
-
-  if (info.anonymous) {
-    return (
-      <li className="rf-cell rf-cell-column rf-account">
-        <span className="rf-account-head"><span>Conta</span><span className="rf-cell-value">Anônima, só neste aparelho</span></span>
-        <p className="rf-cell-note">Entre com Google para abrir seus dados em outros aparelhos e não perdê-los se limpar o navegador. Nada do que você já registrou se perde.</p>
-        <div className="rf-account-actions"><Button variant="primary" busy={busy} onClick={connect}>Entrar com Google</Button></div>
-        {error && <p className="rf-cell-note rf-error" role="alert">{error}</p>}
-      </li>
-    );
-  }
-
   return (
-    <li className="rf-cell rf-cell-column rf-account">
-      <span className="rf-account-head"><span>Conta</span><span className="rf-cell-value">{info.email ?? info.name ?? 'Google'}</span></span>
-      {confirmOut ? (
+    <div className="rf-account-block">
+      {inUse ? (
         <>
-          <p className="rf-cell-note">Sair deste aparelho? Seus dados continuam na conta Google; aqui o app volta a uma conta anônima vazia.</p>
+          <p className="rf-account-ask">{inUse.email ?? 'Essa conta Google'} já tem dados de outro aparelho. Trazer os daqui junto? Nada é apagado.</p>
+          <div className="rf-account-actions">
+            <Button variant="primary" busy={busy} onClick={() => enter(true)}>Juntar e entrar</Button>
+            <Button busy={busy} onClick={() => enter(false)}>Só entrar</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setInUse(undefined)}>Cancelar</Button>
+          </div>
+        </>
+      ) : info.anonymous ? (
+        <Button variant="primary" busy={busy} onClick={connect}>Entrar com Google</Button>
+      ) : confirmOut ? (
+        <>
+          <p className="rf-account-ask">Sair deste aparelho? Os dados ficam na conta Google.</p>
           <div className="rf-account-actions">
             <Button variant="danger" busy={busy} onClick={leave}>Sair</Button>
             <Button variant="ghost" disabled={busy} onClick={() => setConfirmOut(false)}>Cancelar</Button>
           </div>
         </>
       ) : (
-        <div className="rf-account-actions"><Button variant="ghost" onClick={() => setConfirmOut(true)}>Sair desta conta</Button></div>
+        <Button variant="ghost" onClick={() => setConfirmOut(true)}>Sair desta conta</Button>
       )}
-      {error && <p className="rf-cell-note rf-error" role="alert">{error}</p>}
-    </li>
+      {error && <p className="rf-account-ask rf-error" role="alert">{error}</p>}
+    </div>
   );
 }
 
-function BackupRows() {
+function BackupActions() {
   const { repo } = useRepository();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -160,7 +181,6 @@ function BackupRows() {
     setError(undefined);
     const parsed = parseBackup(await file.text());
     if (!parsed.ok) { setError(parsed.error); return; }
-
     setPending({ backup: parsed.backup, skipped: parsed.skipped, preview: planRestore(parsed.backup, await readAll(repo)) });
   };
 
@@ -175,32 +195,28 @@ function BackupRows() {
   };
 
   return (
-    <>
-      <li className="rf-cell rf-cell-column rf-account">
-        <span className="rf-account-head"><span>Backup</span><span className="rf-cell-value">{last ? `Último: ${shortDate(last)}` : 'Nenhum ainda'}</span></span>
-        <p className="rf-cell-note">Um arquivo com tudo: planos, aulas, revisões, sessões, simulados, tarefas e ajustes. Restaurar só acrescenta e atualiza, nunca apaga.</p>
-        <div className="rf-account-actions">
-          <Button icon="upload" busy={busy} onClick={exportAll}>Exportar tudo</Button>
-          <label className="rf-btn rf-btn-ghost rf-file-btn">
-            Restaurar de um arquivo
-            <input type="file" accept="application/json,.json" onChange={pick} disabled={busy} />
-          </label>
-        </div>
-        {error && <p className="rf-cell-note rf-error" role="alert">{error}</p>}
-      </li>
+    <div className="rf-account-block">
+      <p className="rf-account-label">Backup{last ? <small> · último em {shortDate(last)}</small> : null}</p>
+      <div className="rf-account-actions">
+        <Button icon="upload" busy={busy} onClick={exportAll}>Exportar tudo</Button>
+        <label className="rf-btn rf-btn-ghost rf-file-btn">
+          Restaurar
+          <input type="file" accept="application/json,.json" onChange={pick} disabled={busy} aria-label="Restaurar de um arquivo" />
+        </label>
+      </div>
+      {error && <p className="rf-account-ask rf-error" role="alert">{error}</p>}
       {pending && (
-        <li className="rf-cell rf-cell-column rf-account" aria-live="polite">
-          <strong>Backup de {shortDate(pending.backup.exportedAt)}</strong>
-          <p className="rf-cell-note rf-num">
-            {pending.preview.added} item(ns) novo(s), {pending.preview.updated} mais recente(s) no arquivo, {pending.preview.kept} igual(is) ou mais novo(s) aqui (mantidos).
+        <div className="rf-account-restore" aria-live="polite">
+          <p className="rf-account-ask rf-num">
+            Backup de {shortDate(pending.backup.exportedAt)}: {pending.preview.added} item(ns) novo(s), {pending.preview.updated} atualizado(s), {pending.preview.kept} mantido(s).
             {pending.skipped.length > 0 && ` Ignorados: ${pending.skipped.join('; ')}.`}
           </p>
           <div className="rf-account-actions">
             <Button variant="primary" busy={busy} disabled={pending.preview.added + pending.preview.updated === 0} onClick={restore}>Restaurar</Button>
             <Button variant="ghost" disabled={busy} onClick={() => setPending(undefined)}>Cancelar</Button>
           </div>
-        </li>
+        </div>
       )}
-    </>
+    </div>
   );
 }

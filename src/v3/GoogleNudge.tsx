@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { openAccountMenu } from './AccountSection';
 import { type AccountInfo, currentAccount, linkGoogle, setPendingSwitch } from './data/account';
 import { useRepository } from './data/RepositoryProvider';
 import { useCollection } from './data/useCollection';
@@ -19,7 +19,6 @@ export function GoogleNudge() {
   const state = useProfile();
   const schedules = useCollection('schedules');
   const topics = useCollection('topics');
-  const navigate = useNavigate();
   const toast = useToast();
   const [account, setAccount] = useState<AccountInfo>();
   const [hidden, setHidden] = useState(isDismissed);
@@ -43,7 +42,7 @@ export function GoogleNudge() {
       toast({ message: `Conta ligada a ${result.info.email ?? 'Google'}` });
     } else if (result.kind === 'in-use') {
       setPendingSwitch({ credential: result.credential, email: result.email });
-      navigate('/ajustes');
+      openAccountMenu();
     } else if (result.kind === 'error') setError(result.message);
   };
 

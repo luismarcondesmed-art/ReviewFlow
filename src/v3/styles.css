@@ -880,3 +880,81 @@ span.rf-meter { display: block; }
 
 .rf-tasks-day .rf-icon-button { inline-size: 2rem; block-size: 2rem; }
 .rf-tasks .rf-card-head { flex-wrap: nowrap; }
+
+/* Ajustes compactos e menu Conta e dados (14/12/2026) */
+.rf-settings-grid { display: grid; gap: var(--s4); align-items: start; }
+.rf-settings-col { display: grid; gap: var(--s4); align-content: start; min-width: 0; }
+@media (min-width: 60rem) { .rf-settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rf-set { gap: var(--s4); align-content: start; }
+.rf-set-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--s3); }
+.rf-set-field { display: grid; gap: 4px; min-width: 0; }
+.rf-set-field > span, .rf-set-row > span { font-size: var(--text-xs); font-weight: 600; color: var(--ink-2); }
+.rf-set-field .rf-input { inline-size: 100%; min-width: 0; }
+.rf-set-goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.rf-set-goal { display: grid; justify-items: center; gap: 6px; padding: var(--s3) var(--s2); border-radius: var(--radius); background: var(--surface-2); text-align: center; }
+.rf-set-goal > span { font-size: var(--text-xs); font-weight: 600; color: var(--ink-2); }
+.rf-set-goal small { font-weight: 500; }
+
+.rf-counter { display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.rf-counter button {
+  display: grid; place-items: center; inline-size: 1.9rem; block-size: 1.9rem; border: 0; border-radius: 50%;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 1.05rem; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-1);
+}
+.rf-counter button:hover:not(:disabled) { color: var(--accent); }
+.rf-counter button:disabled { opacity: .35; cursor: default; }
+.rf-counter output { min-inline-size: 2.6rem; text-align: center; font-size: 1.15rem; font-weight: 750; letter-spacing: -.01em; }
+
+.rf-week-tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s2); }
+.rf-week-tile { display: grid; justify-items: center; gap: 4px; padding: var(--s2) 2px; border-radius: var(--radius); background: var(--surface-2); min-width: 0; }
+.rf-week-tile > span { font-size: var(--text-xs); font-weight: 700; color: var(--ink-2); }
+.rf-week-tile > strong { font-size: var(--text-sm); font-weight: 750; white-space: nowrap; }
+.rf-week-tile[data-off] > strong { color: var(--ink-3, var(--ink-2)); font-weight: 600; }
+.rf-week-tile .rf-counter { flex-direction: column-reverse; gap: 4px; }
+.rf-week-tile .rf-counter output { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.rf-week-tile .rf-counter button { inline-size: 1.7rem; block-size: 1.7rem; font-size: .95rem; }
+
+.rf-choice { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 0; padding: 3px; border: 0; border-radius: var(--radius); background: var(--surface-2); min-width: 0; }
+.rf-choice button {
+  display: grid; place-items: center; min-block-size: 2.1rem; padding: 0 .75rem; border: 0; border-radius: calc(var(--radius) - 3px);
+  background: none; color: var(--ink-2); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.rf-choice button:hover { color: var(--ink); }
+.rf-choice button[aria-pressed='true'] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1); }
+.rf-swatch { display: block; inline-size: 1.15rem; block-size: 1.15rem; border-radius: 50%; }
+.rf-choice button[aria-pressed='true'] .rf-swatch { outline: 2px solid var(--ink); outline-offset: 2px; }
+.rf-choice button span { font-size: 1rem; }
+.rf-choice .rf-text-large { font-size: 1.3rem; }
+.rf-set-rows { display: grid; gap: var(--s3); }
+.rf-set-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: var(--s3); }
+.rf-set-row .rf-choice { justify-self: start; }
+
+.rf-account-menu { position: relative; }
+.rf-account-menu-sidebar { margin-top: auto; }
+.rf-account-menu-sidebar + .rf-sidebar-foot { margin-top: 0; }
+.rf-account-trigger {
+  display: flex; align-items: center; gap: var(--s3); inline-size: 100%; padding: .5rem .65rem; border: 0; border-radius: .65rem;
+  background: none; color: var(--ink-2); font: inherit; text-align: start; cursor: pointer; transition: background var(--fast);
+}
+.rf-account-trigger:hover, .rf-account-trigger[aria-expanded='true'] { background: var(--surface-2); }
+.rf-account-trigger-text { display: grid; min-width: 0; }
+.rf-account-trigger-text > span { font-size: var(--text-sm); font-weight: 550; color: var(--ink); }
+.rf-account-trigger-text small { font-size: var(--text-xs); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-account-panel {
+  position: absolute; z-index: 60; display: grid; gap: var(--s3); padding: var(--s4); border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-2); animation: rf-rise var(--fast) var(--ease) both;
+}
+.rf-account-menu-sidebar .rf-account-panel { inset-block-end: calc(100% + 6px); inset-inline: 0; padding: var(--s3); }
+.rf-account-menu-sidebar .rf-account-actions .rf-btn { flex: 1 1 auto; justify-content: center; }
+.rf-account-menu-navbar .rf-account-panel { position: fixed; inset-block-start: calc(env(safe-area-inset-top) + 3.6rem); inset-inline: .75rem; }
+.rf-account-status { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+.rf-account-block { display: grid; gap: var(--s2); }
+.rf-account-block + .rf-account-block { border-top: 1px solid var(--line); padding-top: var(--s3); }
+.rf-account-label { margin: 0; font-size: var(--text-xs); font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+.rf-account-label small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.rf-account-ask { margin: 0; font-size: var(--text-sm); color: var(--ink-2); line-height: 1.4; }
+.rf-account-restore { display: grid; gap: var(--s2); }
+@media (max-width: 30rem) {
+  .rf-set-row { grid-template-columns: 3.4rem minmax(0, 1fr); gap: var(--s2); }
+  .rf-set-row .rf-choice { justify-self: stretch; }
+  .rf-choice button { padding: 0 .45rem; }
+}

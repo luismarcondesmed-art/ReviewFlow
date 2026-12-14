@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
 import { DEFAULT_GOALS, type DailyGoals, type Profile, type Subject, type WeeklyMinutes } from '../../domain/entities';
@@ -10,11 +10,10 @@ import { activeDays, bestStreak, consistency, currentWeek, examScore, minutesByS
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing, Widget } from '../ui/apple';
 import { ACCENTS, FONTS, setAppearance, TEXT_SIZES, THEMES, useAppearance } from '../ui/appearance';
-import { Button, EmptyState, formatMinutes, Help, Segmented, SubjectChip } from '../ui/components';
+import { Button, EmptyState, formatMinutes, Help, SubjectChip } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { pct } from './RevisarPage';
 import { ExamSheet } from './SimuladosPage';
-import { AccountSection } from '../AccountSection';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const SHORT_WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -244,26 +243,52 @@ export function ProgressoPage() {
 
 /* ── Ajustes ───────────────────────────────────────────────────────────── */
 
+const ACCENT_SWATCH: Record<string, string> = { azul: 'light-dark(#0a5bd6, #5b9dff)', tinta: 'light-dark(#2c5aa0, #6ea8ff)', petroleo: 'light-dark(#2f6b5c, #63c7a9)', vinho: 'light-dark(#8e2c48, #f0819f)' };
+const FONT_FAMILY: Record<string, string> = { sans: 'var(--font-sans)', 'source-serif': "'Source Serif 4', Georgia, serif", literata: "'Literata', Georgia, serif", newsreader: "'Newsreader', Georgia, serif" };
+const THEME_SHORT: Record<string, string> = { auto: 'Auto', light: 'Claro', dark: 'Escuro', amoled: 'Preto' };
+
+/** A row of toggle buttons (one pressed), for short choices. */
+function Choice<T extends string>({ label, value, options, onChange, render }: {
+  label: string; value: T; options: readonly { id: T; label: string }[]; onChange: (v: T) => void; render?: (o: { id: T; label: string }) => ReactNode;
+}) {
+  return (
+    <fieldset className="rf-choice" aria-label={label}>
+      {options.map(o => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} title={o.label} aria-label={render ? o.label : undefined} onClick={() => onChange(o.id)}>
+          {render ? render(o) : o.label}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 export function AppearanceControls() {
   const a = useAppearance();
   return (
-    <div className="rf-settings-group">
-      <Segmented label="Tema" value={a.theme} options={THEMES} onChange={theme => setAppearance({ theme })} />
-      <Segmented label="Fonte dos títulos" value={a.font} options={FONTS} onChange={font => setAppearance({ font })} />
-      <Segmented label="Cor de destaque" value={a.accent} options={ACCENTS} onChange={accent => setAppearance({ accent })} />
-      <Segmented label="Tamanho do texto" value={a.textSize} options={TEXT_SIZES} onChange={textSize => setAppearance({ textSize })} />
+    <div className="rf-set-rows">
+      <div className="rf-set-row"><span>Tema</span><Choice label="Tema" value={a.theme} options={THEMES} onChange={theme => setAppearance({ theme })} render={o => THEME_SHORT[o.id]} /></div>
+      <div className="rf-set-row"><span>Cor</span><Choice label="Cor de destaque" value={a.accent} options={ACCENTS} onChange={accent => setAppearance({ accent })} render={o => <i className="rf-swatch" style={{ background: ACCENT_SWATCH[o.id] }} />} /></div>
+      <div className="rf-set-row"><span>Títulos</span><Choice label="Fonte dos títulos" value={a.font} options={FONTS} onChange={font => setAppearance({ font })} render={o => <span style={{ fontFamily: FONT_FAMILY[o.id] }}>Aa</span>} /></div>
+      <div className="rf-set-row"><span>Texto</span><Choice label="Tamanho do texto" value={a.textSize} options={TEXT_SIZES} onChange={textSize => setAppearance({ textSize })} render={o => <span className={o.id === 'large' ? 'rf-text-large' : undefined}>A</span>} /></div>
     </div>
   );
 }
 
-function Stepper({ label, value, onChange, step = 15, max = 720, noun = 'tempo na' }: { label: string; value: number; onChange: (v: number) => void; step?: number; max?: number; noun?: string }) {
+/** − value +, compact. */
+function Counter({ label, value, display, onChange, step = 15, max = 720, noun = '' }: {
+  label: string; value: number; display?: string; onChange: (v: number) => void; step?: number; max?: number; noun?: string;
+}) {
+  const name = noun ? `${noun} ${label}` : label;
   return (
-    <fieldset className="rf-stepper" aria-label={label}>
-      <button type="button" aria-label={`Menos ${noun} ${label}`} onClick={() => onChange(Math.max(0, value - step))} disabled={value <= 0}>−</button>
-      <button type="button" aria-label={`Mais ${noun} ${label}`} onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max}>+</button>
+    <fieldset className="rf-counter" aria-label={label}>
+      <button type="button" aria-label={`Menos ${name}`} onClick={() => onChange(Math.max(0, value - step))} disabled={value <= 0}>−</button>
+      <output className="rf-num">{display ?? value}</output>
+      <button type="button" aria-label={`Mais ${name}`} onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max}>+</button>
     </fieldset>
   );
 }
+
+const compactMinutes = (m: number) => (m === 0 ? 'folga' : m % 60 === 0 ? `${m / 60}h` : m < 60 ? `${m}min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`);
 
 export function AjustesPage() {
   const { repo } = useRepository();
@@ -281,82 +306,98 @@ export function AjustesPage() {
     saveProfile({ weeklyMinutes: next });
   };
   const weekTotal = profile?.weeklyMinutes.reduce((a, b) => a + b, 0) ?? 0;
-  const retentionOptions = [0.85, 0.9, 0.95].map(r => ({ id: String(r), label: `${Math.round(r * 100)}%` }));
+  const goals: DailyGoals = { ...DEFAULT_GOALS, ...profile?.goals };
+  const retention = String(profile?.fsrs.desiredRetention ?? 0.9);
+  // Monday first, like the rest of the app.
+  const week = [1, 2, 3, 4, 5, 6, 0];
 
   return (
-    <div className="rf-page">
+    <div className="rf-page rf-settings">
       <LargeTitle title="Ajustes" />
 
-      <InsetGroup id="nome-title" title="Perfil">
-        <li className="rf-cell">
-          <label htmlFor="profile-name" className="rf-cell-label">Nome</label>
-          <input
-            id="profile-name" className="rf-cell-input" placeholder="Como quer ser chamado" defaultValue={profile?.name ?? ''}
-            key={profile?.updatedAt ?? 0}
-            onBlur={e => { const name = e.target.value.trim() || undefined; if (name !== profile?.name) saveProfile({ name }); }}
-          />
-        </li>
-      </InsetGroup>
+      <div className="rf-settings-grid">
+        <div className="rf-settings-col">
+        <section className="rf-card rf-set" id="objetivo" aria-labelledby="objetivo-title">
+          <h2 id="objetivo-title" className="rf-card-title">Objetivo</h2>
+          <div className="rf-set-fields">
+            <label className="rf-set-field">
+              <span>Nome</span>
+              <input
+                id="profile-name" className="rf-input" placeholder="Seu nome" defaultValue={profile?.name ?? ''} key={profile?.updatedAt ?? 0}
+                onBlur={e => { const name = e.target.value.trim() || undefined; if (name !== profile?.name) saveProfile({ name }); }}
+              />
+            </label>
+            <label className="rf-set-field">
+              <span>Prova</span>
+              <input
+                id="exam-name" className="rf-input" placeholder="Ex.: Residência USP" defaultValue={profile?.examName ?? ''} key={`exam-${profile?.updatedAt ?? 0}`}
+                onBlur={e => { const examName = e.target.value.trim() || undefined; if (examName !== profile?.examName) saveProfile({ examName }); }}
+              />
+            </label>
+            <label className="rf-set-field">
+              <span>Data da prova</span>
+              <input id="exam-date" type="date" className="rf-input" value={profile?.examDate ?? ''} onChange={e => saveProfile({ examDate: e.target.value || undefined })} />
+            </label>
+          </div>
+          <div className="rf-set-goals">
+            {([
+              ['questions', 'Questões por dia', 'questões', 5, 300],
+              ['newTopics', 'Temas novos por dia', 'temas novos', 1, 20],
+              ['reviewLimit', 'Limite de revisões por dia', 'revisões máx.', 5, 200],
+            ] as const).map(([key, label, short, step, max]) => (
+              <div key={key} className="rf-set-goal">
+                <Counter label={label.toLowerCase()} value={goals[key]} step={step} max={max} onChange={v => saveProfile({ goals: { ...goals, [key]: v } })} />
+                <span>{short}<small> /dia</small></span>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      <InsetGroup id="objetivo" title="Objetivo" footer="A data da prova define o ritmo necessário no Hoje; as metas viram a lista “Metas de hoje”.">
-        <li className="rf-cell">
-          <label htmlFor="exam-name" className="rf-cell-label">Prova</label>
-          <input
-            id="exam-name" className="rf-cell-input" placeholder="Ex.: Residência · USP-SP" defaultValue={profile?.examName ?? ''} key={`exam-${profile?.updatedAt ?? 0}`}
-            onBlur={e => { const examName = e.target.value.trim() || undefined; if (examName !== profile?.examName) saveProfile({ examName }); }}
-          />
-        </li>
-        <li className="rf-cell">
-          <label htmlFor="exam-date" className="rf-cell-label">Data da prova</label>
-          <input id="exam-date" type="date" className="rf-cell-input" value={profile?.examDate ?? ''} onChange={e => saveProfile({ examDate: e.target.value || undefined })} />
-        </li>
-        {([
-          ['questions', 'Questões por dia', 5, 300],
-          ['newTopics', 'Temas novos por dia', 1, 20],
-          ['reviewLimit', 'Limite de revisões por dia', 5, 200],
-        ] as const).map(([key, label, step, max]) => {
-          const goals: DailyGoals = { ...DEFAULT_GOALS, ...profile?.goals };
-          return (
-            <li key={key} className="rf-cell">
-              <span className="rf-cell-stack"><span>{label}</span></span>
-              <span className="rf-cell-value rf-num">{goals[key]}</span>
-              <Stepper label={label.toLowerCase()} noun="" value={goals[key]} step={step} max={max} onChange={v => saveProfile({ goals: { ...goals, [key]: v } })} />
-            </li>
-          );
-        })}
-      </InsetGroup>
-
-      <InsetGroup id="tempo-title" title="Tempo de estudo por dia" footer={`${formatMinutes(weekTotal)} por semana. Usado na carga do dia, na meta da semana e para distribuir cronogramas prontos.`}>
-        {WEEKDAYS.map((name, i) => (
-          <li key={name} className="rf-cell">
-            <span className="rf-weekday-badge" aria-hidden="true">{SHORT_WEEKDAYS[i]}</span>
-            <span className="rf-cell-stack"><span>{name}</span></span>
-            <span className="rf-cell-value rf-num">{profile ? formatMinutes(profile.weeklyMinutes[i]) : '…'}</span>
-            <Stepper label={name.toLowerCase()} noun={i === 0 || i === 6 ? 'tempo no' : 'tempo na'} value={profile?.weeklyMinutes[i] ?? 0} onChange={v => setMinutes(i, v)} />
-          </li>
-        ))}
-      </InsetGroup>
-
-      <InsetGroup id="revisao-title" title="Revisão">
-        <li className="rf-cell rf-cell-column">
-          <span className="rf-cell-label">
-            Retenção desejada{' '}
-            <Help title="retenção desejada">
-              <p>A chance de você lembrar de um tema no dia da revisão. 90% é o equilíbrio recomendado: mais alto significa revisões mais frequentes.</p>
-            </Help>
-          </span>
-          <Segmented
-            label="Retenção" value={String(profile?.fsrs.desiredRetention ?? 0.9)} options={retentionOptions}
+        <section className="rf-card rf-set" aria-labelledby="revisao-title">
+          <div className="rf-card-head">
+            <h2 id="revisao-title" className="rf-card-title">
+              Retenção desejada{' '}
+              <Help title="retenção desejada">
+                <p>A chance de você lembrar de um tema no dia da revisão. 90% é o equilíbrio recomendado: mais alto significa revisões mais frequentes.</p>
+              </Help>
+            </h2>
+          </div>
+          <Choice
+            label="Retenção" value={retention} options={[0.85, 0.9, 0.95].map(r => ({ id: String(r), label: `${Math.round(r * 100)}%` }))}
             onChange={v => profile && saveProfile({ fsrs: { ...profile.fsrs, desiredRetention: Number(v) } })}
           />
-        </li>
-      </InsetGroup>
+        </section>
 
-      <InsetGroup id="aparencia-title" title="Aparência" trailing={<Link to="/visual" className="rf-btn rf-btn-ghost" viewTransition>Comparar</Link>}>
-        <li className="rf-cell rf-cell-column"><AppearanceControls /></li>
-      </InsetGroup>
+        </div>
+        <div className="rf-settings-col">
+        <section className="rf-card rf-set" aria-labelledby="tempo-title">
+          <div className="rf-card-head">
+            <h2 id="tempo-title" className="rf-card-title">Tempo por dia</h2>
+            <span className="rf-count rf-num">{formatMinutes(weekTotal)}/sem.</span>
+          </div>
+          <div className="rf-week-tiles">
+            {week.map(i => (
+              <div key={WEEKDAYS[i]} className="rf-week-tile" data-off={profile?.weeklyMinutes[i] === 0 || undefined}>
+                <span aria-hidden="true">{SHORT_WEEKDAYS[i]}</span>
+                <strong className="rf-num" aria-hidden="true">{profile ? compactMinutes(profile.weeklyMinutes[i]) : '…'}</strong>
+                <Counter
+                  label={WEEKDAYS[i].toLowerCase()} noun={i === 0 || i === 6 ? 'tempo no' : 'tempo na'}
+                  value={profile?.weeklyMinutes[i] ?? 0} display={formatMinutes(profile?.weeklyMinutes[i] ?? 0)} onChange={v => setMinutes(i, v)}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
 
-      <AccountSection />
+        <section className="rf-card rf-set" aria-labelledby="aparencia-title">
+          <div className="rf-card-head">
+            <h2 id="aparencia-title" className="rf-card-title">Aparência</h2>
+            <Link to="/visual" className="rf-card-link" viewTransition>Comparar</Link>
+          </div>
+          <AppearanceControls />
+        </section>
+        </div>
+      </div>
 
       {!state && <EmptyState icon="settings" title="Carregando…" />}
     </div>
