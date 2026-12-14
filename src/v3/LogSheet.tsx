@@ -12,7 +12,7 @@ import { useToast } from './ui/toast';
 // (the score sets the grade); time always becomes a session, so hours and questions add up in one place.
 
 export type LogKind = 'questions' | 'theory' | 'review';
-export interface LogPrefill { kind?: LogKind; topicId?: string; subjectId?: string; lessonId?: string; minutes?: number }
+export interface LogPrefill { kind?: LogKind; topicId?: string; subjectId?: string; lessonId?: string; minutes?: number; correct?: number; total?: number }
 
 const KINDS = [
   { id: 'questions', label: 'Questões' },
@@ -37,8 +37,8 @@ function LogForm({ prefill, onClose }: { prefill: LogPrefill; onClose: () => voi
   const [topicText, setTopicText] = useState(initial?.title ?? '');
   const [subjectId, setSubjectId] = useState(prefill.subjectId ?? initial?.subjectId ?? '');
   const [minutes, setMinutes] = useState(prefill.minutes ? String(prefill.minutes) : '');
-  const [correct, setCorrect] = useState('');
-  const [total, setTotal] = useState('');
+  const [correct, setCorrect] = useState(prefill.correct !== undefined ? String(prefill.correct) : '');
+  const [total, setTotal] = useState(prefill.total !== undefined ? String(prefill.total) : '');
   const [manual, setManual] = useState<`${ReviewRating}` | null>(null);
   const [errors, setErrors] = useState<ErrorCounts>({});
   const [notes, setNotes] = useState('');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
 import { DEFAULT_GOALS, type Lesson, type Subject } from '../../domain/entities';
@@ -27,7 +27,7 @@ export function sortForToday(lessons: Lesson[]) {
 
 const shortDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace(/[.,]/g, '');
 
-export function LessonRow({ lesson, subject, showDate }: { lesson: Lesson; subject?: Subject; showDate?: boolean }) {
+export function LessonRow({ lesson, subject, showDate, extra }: { lesson: Lesson; subject?: Subject; showDate?: boolean; extra?: ReactNode }) {
   const actions = useLessonActions();
   const { openLesson } = useOverlays();
   const done = lesson.status === 'done';
@@ -51,6 +51,7 @@ export function LessonRow({ lesson, subject, showDate }: { lesson: Lesson; subje
           </span>
         </button>
         <span className="rf-cell-value rf-num">{lesson.durationMinutes ? formatMinutes(lesson.durationMinutes) : ''}</span>
+        {extra}
         {!done && (
           <button type="button" className="rf-row-action" aria-label={`Adiar ${lesson.title}`} title="Adiar um dia" onClick={() => actions.postpone(lesson)}>
             <Icon name="forward" size={16} />

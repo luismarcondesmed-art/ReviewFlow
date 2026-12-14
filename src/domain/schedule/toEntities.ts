@@ -1,5 +1,5 @@
 import { subjectIdFor, type Lesson, type Schedule, type ScheduleOrigin, type Subject } from '../entities';
-import type { StudySchedule } from './format';
+import { SCHEDULE_FORMAT, SCHEDULE_VERSION, type StudySchedule } from './format';
 
 export const lessonKey = (scheduleId: string, sourceId: string) => `${scheduleId}~${sourceId}`;
 
@@ -88,4 +88,21 @@ const sortKeys = (value: object) => Object.fromEntries(Object.entries(value).sor
 
 function strip<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
+}
+
+/** The reverse of an import: a schedule and its lessons as a ReviewFlow file, to back up or share. */
+export function scheduleToFile(schedule: Schedule, lessons: Lesson[], subjectName: (id: string) => string): StudySchedule {
+  const own = lessons.filter(l => l.scheduleId === schedule.id).sort((a, b) => a.order - b.order);
+  const blocks = schedule.blocks.map(({ id, title, week, startDate, endDate }) => strip({
+    id, title, week, startDate, endDate,
+    lessons: own.filter(l => l.blockId === id).map(l => strip({
+      id: l.sourceId, title: l.title, subject: subjectName(l.subjectId), area: l.area, teacher: l.teacher, date: l.date,
+      durationMinutes: l.durationMinutes, priority: l.priority, tags: l.tags, notes: l.notes, link: l.link, extra: l.extra,
+    })),
+  }));
+  return strip({
+    format: SCHEDULE_FORMAT, version: SCHEDULE_VERSION, id: schedule.id, title: schedule.title, description: schedule.description,
+    source: schedule.source, track: schedule.track, startDate: schedule.startDate, endDate: schedule.endDate, examDate: schedule.examDate,
+    blocks, extra: schedule.extra,
+  }) as StudySchedule;
 }

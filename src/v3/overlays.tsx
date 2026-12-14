@@ -1,23 +1,31 @@
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Lesson } from '../domain/entities';
+import { areaFor } from './data/questions/bank';
+import { useRepository } from './data/RepositoryProvider';
 import { useCollection } from './data/useCollection';
 import { useLessonActions } from './data/useLessonActions';
+import { LessonForm } from './LessonForm';
 import { type LogPrefill, LogSheet } from './LogSheet';
+import { type TreinoTarget, TreinoSheet } from './Treino';
 import { Button, formatMinutes, Priority, Sheet, SubjectChip } from './ui/components';
 import { Icon } from './ui/Icon';
+import { useToast } from './ui/toast';
 
 // App-wide sheets: lesson details (opened from any list), search (⌘K) and "Registrar estudo".
 
-interface Overlays { openLesson: (id: string) => void; openSearch: () => void; openLog: (prefill?: LogPrefill) => void }
-const OverlayContext = createContext<Overlays>({ openLesson: () => {}, openSearch: () => {}, openLog: () => {} });
+interface Overlays { openLesson: (id: string) => void; openSearch: () => void; openLog: (prefill?: LogPrefill) => void; openTreino: (target: TreinoTarget) => void }
+const OverlayContext = createContext<Overlays>({ openLesson: () => {}, openSearch: () => {}, openLog: () => {}, openTreino: () => {} });
 export const useOverlays = () => use(OverlayContext);
 
 const longDate = (date?: string) => date
   ? new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
   : 'Sem data';
 
-function LessonSheet({ lessonId, onClose }: { lessonId: string | null; onClose: () => void }) {
+function LessonSheet({ lessonId, onClose, onTreino }: { lessonId: string | null; onClose: () => void; onTreino: (target: TreinoTarget) => void }) {
+  const { repo } = useRepository();
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
   const lessons = useCollection('lessons');
   const subjects = useCollection('subjects');
   const schedules = useCollection('schedules');
@@ -27,10 +35,19 @@ function LessonSheet({ lessonId, onClose }: { lessonId: string | null; onClose: 
   const schedule = lesson ? schedules?.find(s => s.id === lesson.scheduleId) : undefined;
   const block = lesson ? schedule?.blocks.find(b => b.id === lesson.blockId) : undefined;
   const done = lesson?.status === 'done';
+  const area = lesson ? areaFor(lesson.title, subject?.name) : undefined;
+  const close = () => { setEditing(false); onClose(); };
+  const remove = () => {
+    if (!lesson) return;
+    repo.remove('lessons', [lesson.id]);
+    close();
+    toast({ message: `“${lesson.title}” excluída`, undo: () => repo.put('lessons', [lesson]) });
+  };
 
   return (
-    <Sheet open={Boolean(lesson)} title="Aula" onClose={onClose}>
-      {lesson && (
+    <Sheet open={Boolean(lesson)} title={editing ? 'Editar aula' : 'Aula'} onClose={close}>
+      {lesson && editing && <LessonForm scheduleId={lesson.scheduleId} lesson={lesson} onDone={() => setEditing(false)} />}
+      {lesson && !editing && (
         <div className="rf-detail">
           <div className="rf-detail-head">
             <SubjectChip id={lesson.subjectId} name={subject?.name ?? lesson.subjectId} colour={subject?.color} />
@@ -55,6 +72,15 @@ function LessonSheet({ lessonId, onClose }: { lessonId: string | null; onClose: 
               {done ? 'Reabrir' : 'Concluir'}
             </Button>
             {!done && <Button icon="forward" onClick={() => { actions.postpone(lesson); onClose(); }}>Adiar um dia</Button>}
+            {area && (
+              <Button icon="target" onClick={() => { onTreino({ title: lesson.title, area, subjectId: lesson.subjectId, topicId: done ? `t~${lesson.id}` : undefined }); close(); }}>
+                Treinar questões
+              </Button>
+            )}
+          </div>
+          <div className="rf-detail-actions rf-detail-secondary">
+            <Button variant="ghost" icon="list" onClick={() => setEditing(true)}>Editar</Button>
+            <Button variant="ghost" icon="trash" onClick={remove}>Excluir</Button>
           </div>
         </div>
       )}
@@ -133,6 +159,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [log, setLog] = useState<LogPrefill | null>(null);
+  const [treino, setTreino] = useState<TreinoTarget | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -142,12 +169,20 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const value = useMemo<Overlays>(() => ({ openLesson: setLessonId, openSearch: () => setSearching(true), openLog: (prefill = {}) => setLog(prefill) }), []);
+  const value = useMemo<Overlays>(() => ({ openLesson: setLessonId, openSearch: () => setSearching(true), openLog: (prefill = {}) => setLog(prefill), openTreino: setTreino }), []);
   return (
     <OverlayContext value={value}>
       {children}
       <SearchSheet open={searching} onClose={() => setSearching(false)} onLesson={l => { setSearching(false); setLessonId(l.id); }} />
-      <LessonSheet lessonId={lessonId} onClose={() => setLessonId(null)} />
+      <LessonSheet lessonId={lessonId} onClose={() => setLessonId(null)} onTreino={setTreino} />
+      <TreinoSheet
+        target={treino} onClose={() => setTreino(null)}
+        onLog={score => {
+          const t = treino;
+          setTreino(null);
+          setLog({ kind: 'questions', topicId: t?.topicId, subjectId: t?.subjectId, ...score });
+        }}
+      />
       <LogSheet prefill={log} onClose={() => setLog(null)} />
     </OverlayContext>
   );

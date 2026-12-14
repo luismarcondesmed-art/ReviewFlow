@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../domain/dates';
 import type { Lesson } from '../../domain/entities';
-import { activeDays, currentWeek, minutesOn, overdue, streak, upcomingLoad } from './stats';
+import { agendaMonth, activeDays, currentWeek, loadLevel, minutesOn, overdue, REVIEW_MINUTES, streak, upcomingLoad } from './stats';
+import { defaultProfile } from '../../domain/entities';
 
 const lesson = (over: Partial<Lesson>): Lesson => ({
   id: over.id ?? 'l', createdAt: 0, updatedAt: 0, scheduleId: 's', blockId: 'b', sourceId: 'x', order: 0,
@@ -54,5 +55,38 @@ describe('study stats', () => {
     const load = upcomingLoad(lessons, '2026-12-09', 3);
     expect(load.map(d => d.planned)).toEqual([40, 30, 0]);
     expect(overdue(lessons, '2026-12-09').map(l => l.id)).toEqual(['c']);
+  });
+});
+
+describe('agendaMonth', () => {
+  const profile = defaultProfile(0); // Sunday off, 120 min on weekdays, 60 on Saturday
+
+  it('lays the month out in whole Monday-first weeks', () => {
+    const days = agendaMonth('2026-12', [], [], '2026-12-14', profile);
+    expect(days[0].date).toBe('2026-11-30');
+    expect(days.at(-1)?.date).toBe('2027-01-03');
+    expect(days.length % 7).toBe(0);
+  });
+
+  it('adds pending lesson minutes and review time, counting overdue reviews today', () => {
+    const lessons = [
+      lesson({ id: 'a', date: '2026-12-15', durationMinutes: 60 }),
+      lesson({ id: 'b', date: '2026-12-15', durationMinutes: 30, status: 'done' }),
+    ];
+    const days = agendaMonth('2026-12', lessons, ['2026-12-10', '2026-12-14', '2026-12-15'], '2026-12-14', profile);
+    const today = days.find(d => d.date === '2026-12-14');
+    const tue = days.find(d => d.date === '2026-12-15');
+    expect(today?.reviews).toBe(2);
+    expect(tue?.lessons).toHaveLength(2);
+    expect(tue?.minutes).toBe(60 + REVIEW_MINUTES);
+    expect(tue?.available).toBe(120);
+  });
+
+  it('rates the load against the time available', () => {
+    expect(loadLevel({ minutes: 0, available: 0 })).toBe('off');
+    expect(loadLevel({ minutes: 60, available: 120 })).toBe('light');
+    expect(loadLevel({ minutes: 120, available: 120 })).toBe('full');
+    expect(loadLevel({ minutes: 200, available: 120 })).toBe('over');
+    expect(loadLevel({ minutes: 30, available: 0 })).toBe('over');
   });
 });

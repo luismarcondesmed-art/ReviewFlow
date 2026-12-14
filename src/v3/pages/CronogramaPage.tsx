@@ -1,14 +1,18 @@
-import { type FormEvent, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { type FormEvent, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { importSchedule } from '../../data/repository';
 import { addDays, localDate } from '../../domain/dates';
 import { coverage, replanDates } from '../../domain/edital/plan';
-import { defaultProfile } from '../../domain/entities';
+import { defaultProfile, type Schedule } from '../../domain/entities';
+import { scheduleToFile } from '../../domain/schedule/toEntities';
 import type { Lesson, Subject } from '../../domain/entities';
 import { formatScheduleIssues, parseSchedule } from '../../domain/schedule/validate';
 import { useCollection } from '../data/useCollection';
 import { useRepository } from '../data/RepositoryProvider';
+import { AREA_LABELS, type BankArea, countByArea, loadFafipaQuestions } from '../data/questions/bank';
 import { useProfile } from '../data/useProfile';
+import { LessonForm } from '../LessonForm';
+import { useOverlays } from '../overlays';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing } from '../ui/apple';
 import { Button, EmptyState, Help, Segmented, Sheet, Skeleton } from '../ui/components';
@@ -26,11 +30,36 @@ export function CronogramaPage() {
   const [importing, setImporting] = useState(false);
   const [prompting, setPrompting] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [dropped, setDropped] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  // Dropping a .json anywhere in the window opens the import sheet with the file already read.
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'));
+    const over = (e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); setDragging(true); } };
+    const leave = (e: DragEvent) => { if (!e.relatedTarget) setDragging(false); };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(false);
+      const file = e.dataTransfer?.files[0];
+      if (file) void file.text().then(text => { setDropped(text); setImporting(true); });
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => { window.removeEventListener('dragover', over); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', drop); };
+  }, []);
 
   return (
     <div className="rf-page">
+      {dragging && <div className="rf-drop-hint" aria-hidden="true"><Icon name="upload" size={28} /><p>Solte o arquivo .json para importar</p></div>}
       <LargeTitle title="Plano de estudo" eyebrow="Seus cronogramas" trailing={
-        <button type="button" className="rf-glass-circle rf-accent-circle" aria-label="Importar cronograma" onClick={() => setImporting(true)}><Icon name="plus" /></button>
+        <div className="rf-title-actions">
+          <Link to="/cronograma/agenda" className="rf-glass-circle" aria-label="Agenda" viewTransition><Icon name="calendar" /></Link>
+          <button type="button" className="rf-glass-circle rf-accent-circle" aria-label="Importar cronograma" onClick={() => setImporting(true)}><Icon name="plus" /></button>
+        </div>
       } />
 
       {result && (
@@ -79,6 +108,10 @@ export function CronogramaPage() {
             <span className="rf-option-icon" style={{ background: 'var(--subject-3)' }}><Icon name="target" /></span>
             <strong>Montar pelo edital</strong><span>Cole o conteúdo programático e defina o prazo.</span>
           </button>
+          <button type="button" className="rf-option" onClick={() => setCreating(true)}>
+            <span className="rf-option-icon" style={{ background: 'var(--subject-5)' }}><Icon name="list" /></span>
+            <strong>Montar do zero</strong><span>Dê um nome e adicione as aulas uma a uma.</span>
+          </button>
           <button type="button" className="rf-option" onClick={() => navigate('/cronograma/prontos')}>
             <span className="rf-option-icon" style={{ background: 'var(--subject-2)' }}><Icon name="book" /></span>
             <strong>Usar um pronto</strong><span>FAFIPA, Medcof, Estratégia e MedReview.</span>
@@ -93,9 +126,11 @@ export function CronogramaPage() {
       <AiPromptSheet open={prompting} onClose={() => setPrompting(false)} />
       <ImportSheet
         open={importing}
-        onClose={() => setImporting(false)}
-        onImported={r => { setResult(r); setImporting(false); }}
+        initialText={dropped}
+        onClose={() => { setImporting(false); setDropped(''); }}
+        onImported={r => { setResult(r); setImporting(false); setDropped(''); }}
       />
+      <NewScheduleSheet open={creating} onClose={() => setCreating(false)} />
     </div>
   );
 }
@@ -158,6 +193,82 @@ function CoverageCard({ lessons, subjectById, today, startDate }: { lessons: Les
   );
 }
 
+/** Add a lesson, export the plan as a ReviewFlow file, or delete it (with undo). */
+function PlanActions({ schedule, lessons, subjectById }: { schedule: Schedule; lessons: Lesson[]; subjectById: Map<string, Subject> }) {
+  const { repo } = useRepository();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const today = useToday();
+  const [params, setParams] = useSearchParams();
+  const [adding, setAdding] = useState(params.get('adicionar') === '1');
+  const [deleting, setDeleting] = useState(false);
+  const closeAdding = () => { setAdding(false); if (params.has('adicionar')) setParams({}, { replace: true }); };
+
+  function exportFile() {
+    const file = scheduleToFile(schedule, lessons, id => subjectById.get(id)?.name ?? id);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${schedule.id}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function remove() {
+    repo.remove('lessons', lessons.map(l => l.id));
+    repo.remove('schedules', [schedule.id]);
+    setDeleting(false);
+    navigate('/cronograma');
+    toast({ message: `“${schedule.title}” excluído`, undo: () => { repo.put('schedules', [schedule]); repo.put('lessons', lessons); } });
+  }
+
+  return (
+    <div className="rf-plan-actions">
+      <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Adicionar aula</Button>
+      <Button icon="upload" onClick={exportFile}>Exportar</Button>
+      <Button variant="ghost" icon="trash" onClick={() => setDeleting(true)}>Excluir plano</Button>
+      <Sheet open={adding} title="Adicionar aula" onClose={closeAdding}>
+        {adding && <LessonForm scheduleId={schedule.id} defaultDate={today} onDone={l => { closeAdding(); toast({ message: `“${l.title}” adicionada` }); }} />}
+      </Sheet>
+      <Sheet open={deleting} title="Excluir plano" onClose={() => setDeleting(false)}>
+        <p>Excluir <strong>{schedule.title}</strong> e suas {lessons.length} aula(s)? Os temas que já estão nas revisões continuam lá.</p>
+        <div className="rf-detail-actions">
+          <Button variant="primary" icon="trash" onClick={remove}>Excluir</Button>
+          <Button onClick={() => setDeleting(false)}>Cancelar</Button>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+/** FAFIPA plan: practice by area from the local question bank (the 2.0 "matriz" and trainer). */
+function FafipaCard() {
+  const { openTreino } = useOverlays();
+  const [counts, setCounts] = useState<Map<BankArea, number> | null>(null);
+  useEffect(() => { void loadFafipaQuestions().then(b => setCounts(countByArea(b))); }, []);
+  return (
+    <section className="rf-card" aria-labelledby="fafipa-title">
+      <div className="rf-card-head">
+        <h2 id="fafipa-title" className="rf-card-title">Treino no estilo da FAFIPA</h2>
+        <Help title="o treino FAFIPA"><p>Questões escritas no estilo da banca para o banco do app (não são de provas anteriores). Cada bloco tem até 5 questões com explicação e dica de como a banca cobra; o resultado pode virar revisão do FSRS-7.</p></Help>
+      </div>
+      {counts === null ? <Skeleton lines={2} /> : (
+        <ul className="rf-area-list">
+          {(Object.keys(AREA_LABELS) as BankArea[]).filter(a => counts.get(a)).map(a => (
+            <li key={a}>
+              <button type="button" onClick={() => openTreino({ title: AREA_LABELS[a], area: a })}>
+                <span>{AREA_LABELS[a]}</span>
+                <small className="rf-num">{counts.get(a)} questão(ões)</small>
+                <Icon name="chevronRight" size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 type LessonFilter = 'pending' | 'all' | 'done';
 const FILTERS: { id: LessonFilter; label: string }[] = [{ id: 'pending', label: 'Pendentes' }, { id: 'all', label: 'Todas' }, { id: 'done', label: 'Concluídas' }];
 
@@ -193,7 +304,9 @@ export function CronogramaDetailPage() {
           <p><strong className="rf-num">{done}</strong> de <span className="rf-num">{all.length}</span> aulas concluídas{nextBlock ? <> · agora em <strong>{nextBlock.title}</strong></> : null}</p>
         </div>
       </LargeTitle>
+      {schedule && lessons && <PlanActions schedule={schedule} lessons={lessons} subjectById={subjectById} />}
       {lessons && <CoverageCard lessons={lessons} subjectById={subjectById} today={today} startDate={schedule?.startDate} />}
+      {schedule?.id === 'preset-fafipa' && <FafipaCard />}
       <Segmented label="Mostrar" value={filter} options={FILTERS} onChange={setFilter} />
       {lessons === undefined ? <Skeleton /> : byBlock.size === 0 ? (
         <EmptyState icon="check" title={filter === 'pending' ? 'Tudo concluído' : 'Nenhuma aula aqui'} />
@@ -215,9 +328,43 @@ export function CronogramaDetailPage() {
   );
 }
 
-function ImportSheet({ open, onClose, onImported }: { open: boolean; onClose: () => void; onImported: (r: Result) => void }) {
+/** "Montar do zero": an empty manual plan; lessons are added on its page. */
+function NewScheduleSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { repo } = useRepository();
-  const [text, setText] = useState('');
+  const navigate = useNavigate();
+  const today = useToday();
+  const [title, setTitle] = useState('');
+
+  function create(e: FormEvent) {
+    e.preventDefault();
+    const name = title.trim();
+    if (!name) return;
+    const now = Date.now();
+    const base = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'plano';
+    const schedule: Schedule = { id: `manual-${base}-${now.toString(36)}`, title: name, origin: 'manual', startDate: today, blocks: [], createdAt: now, updatedAt: now };
+    repo.put('schedules', [schedule]);
+    setTitle('');
+    onClose();
+    navigate(`/cronograma/${encodeURIComponent(schedule.id)}?adicionar=1`);
+  }
+
+  return (
+    <Sheet open={open} title="Montar do zero" onClose={onClose}>
+      <form className="rf-section" onSubmit={create}>
+        <div className="rf-field">
+          <label htmlFor="new-schedule-title">Nome do plano</label>
+          <input id="new-schedule-title" className="rf-input" value={title} placeholder="Ex.: Residência 2027" onChange={e => setTitle(e.target.value)} autoComplete="off" />
+        </div>
+        <Button type="submit" variant="primary" icon="check" disabled={!title.trim()}>Criar e adicionar aulas</Button>
+      </form>
+    </Sheet>
+  );
+}
+
+function ImportSheet({ open, onClose, onImported, initialText = '' }: { open: boolean; onClose: () => void; onImported: (r: Result) => void; initialText?: string }) {
+  const { repo } = useRepository();
+  const [text, setText] = useState(initialText);
+  useEffect(() => { if (initialText) setText(initialText); }, [initialText]);
   const [errors, setErrors] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -245,13 +392,13 @@ function ImportSheet({ open, onClose, onImported }: { open: boolean; onClose: ()
   return (
     <Sheet open={open} title="Importar cronograma" onClose={onClose}>
       <form onSubmit={onSubmit} className="rf-section">
-        <p className="rf-muted">
+        <div className="rf-muted">
           Formato ReviewFlow (JSON).{' '}
           <Help title="o formato do cronograma">
             <p>Um arquivo com o título do cronograma, blocos (semanas ou módulos) e aulas com matéria, data e duração.</p>
             <p>Importar de novo o mesmo cronograma atualiza as aulas e mantém o que você já concluiu.</p>
           </Help>
-        </p>
+        </div>
         <div className="rf-field">
           <label htmlFor="schedule-file">Arquivo .json</label>
           <input
