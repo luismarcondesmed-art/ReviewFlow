@@ -117,3 +117,60 @@ export function loadLevel(day: Pick<AgendaDay, 'minutes' | 'available'>): 'off' 
   const ratio = day.minutes / day.available;
   return ratio <= 0.8 ? 'light' : ratio <= 1.1 ? 'full' : 'over';
 }
+
+/** Longest run of consecutive active days. */
+export function bestStreak(days: Set<LocalDate>) {
+  let best = 0;
+  for (const day of days) {
+    if (days.has(addDays(day, -1))) continue; // Not the start of a run.
+    let length = 1;
+    while (days.has(addDays(day, length)) && length < 3650) length += 1;
+    best = Math.max(best, length);
+  }
+  return best;
+}
+
+/** Minutes per week (Monday first) for the last `weeks` weeks, oldest first, ending this week. */
+export function weeklyTotals(activity: Pick<Activity, 'lessons' | 'sessions'>, today: LocalDate, weeks = 8) {
+  const monday = currentWeek(today)[0];
+  return Array.from({ length: weeks }, (_, i) => {
+    const start = addDays(monday, -7 * (weeks - 1 - i));
+    let minutes = 0;
+    for (let d = 0; d < 7; d++) {
+      const day = addDays(start, d);
+      if (day <= today) minutes += minutesOn(day, activity);
+    }
+    return { start, minutes };
+  });
+}
+
+/** Active days and minutes in the last `days` days (today included). */
+export function consistency(activity: Activity, today: LocalDate, days = 30) {
+  const active = activeDays(activity);
+  let studied = 0;
+  let minutes = 0;
+  for (let i = 0; i < days; i++) {
+    const day = addDays(today, -i);
+    if (active.has(day)) studied += 1;
+    minutes += minutesOn(day, activity);
+  }
+  return { studied, minutes, perStudyDay: studied ? Math.round(minutes / studied) : 0 };
+}
+
+/** Minutes per subject since `since` (sessions, plus done lessons that were not logged as a session). */
+export function minutesBySubject({ lessons, sessions }: Pick<Activity, 'lessons' | 'sessions'>, since: LocalDate) {
+  const totals = new Map<string, number>();
+  const add = (id: string | undefined, m: number) => { if (id && m > 0) totals.set(id, (totals.get(id) ?? 0) + m); };
+  const lessonById = new Map(lessons.map(l => [l.id, l]));
+  const logged = new Set<string>();
+  for (const s of sessions) {
+    if (s.date < since) continue;
+    if (s.lessonId) logged.add(s.lessonId);
+    add(s.subjectId ?? (s.lessonId ? lessonById.get(s.lessonId)?.subjectId : undefined), s.minutes);
+  }
+  for (const l of lessons) {
+    if (l.status !== 'done' || !l.doneAt || logged.has(l.id) || localDate(new Date(l.doneAt)) < since) continue;
+    add(l.subjectId, l.durationMinutes ?? 0);
+  }
+  return [...totals.entries()].sort((a, b) => b[1] - a[1]);
+}

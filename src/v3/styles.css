@@ -819,3 +819,21 @@ fieldset.rf-stepper { border: 0; margin: 0; padding: 0; min-width: 0; }
 .rf-welcome-options button svg { color: var(--accent); flex: none; }
 .rf-welcome-options span { display: grid; gap: 2px; }
 .rf-welcome-options small { color: var(--ink-2); font-size: var(--text-xs); }
+
+/* Etapa 8: progresso detalhado e conta */
+.rf-bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-items: end; gap: var(--s2); block-size: 9rem; margin: var(--s3) 0 0; padding: 0; list-style: none; }
+.rf-bars li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; block-size: 100%; gap: 4px; min-inline-size: 0; }
+.rf-bar { inline-size: 100%; max-inline-size: 2rem; border-radius: 6px 6px 3px 3px; background: color-mix(in oklab, var(--accent) 45%, transparent); transition: block-size .4s var(--ease, ease); }
+.rf-bars li[data-current] .rf-bar { background: var(--accent); }
+.rf-bar-value { font-size: var(--text-xs, .72rem); color: var(--ink-2); min-block-size: 1em; }
+.rf-bar-label { font-size: var(--text-xs, .72rem); color: var(--ink-3, var(--ink-2)); white-space: nowrap; }
+.rf-meter { display: block; block-size: 6px; border-radius: 999px; background: var(--fill, color-mix(in oklab, var(--ink) 10%, transparent)); overflow: hidden; margin-block: var(--s2); }
+.rf-meter > span { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
+.rf-subject-time .rf-meter { margin-block: 2px 0; }
+.rf-account { gap: var(--s2); }
+.rf-account-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); inline-size: 100%; }
+.rf-account-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.rf-file-btn { position: relative; cursor: pointer; }
+.rf-file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; inline-size: 100%; }
+.rf-file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rf-error { color: var(--danger, #d93025); }

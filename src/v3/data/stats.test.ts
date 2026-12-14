@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../domain/dates';
-import type { Lesson } from '../../domain/entities';
-import { agendaMonth, activeDays, currentWeek, loadLevel, minutesOn, overdue, REVIEW_MINUTES, streak, upcomingLoad } from './stats';
+import type { Lesson, StudySession } from '../../domain/entities';
+import { agendaMonth, activeDays, bestStreak, consistency, currentWeek, loadLevel, minutesBySubject, minutesOn, overdue, REVIEW_MINUTES, streak, upcomingLoad, weeklyTotals } from './stats';
 import { defaultProfile } from '../../domain/entities';
 
 const lesson = (over: Partial<Lesson>): Lesson => ({
@@ -88,5 +88,25 @@ describe('agendaMonth', () => {
     expect(loadLevel({ minutes: 120, available: 120 })).toBe('full');
     expect(loadLevel({ minutes: 200, available: 120 })).toBe('over');
     expect(loadLevel({ minutes: 30, available: 0 })).toBe('over');
+  });
+});
+
+describe('detailed progress', () => {
+  const session = (date: string, minutes: number, over: Partial<StudySession> = {}): StudySession =>
+    ({ id: `${date}-${minutes}`, date, kind: 'study', minutes, createdAt: 0, updatedAt: 0, ...over }) as StudySession;
+
+  it('finds the best streak anywhere in the history', () => {
+    expect(bestStreak(new Set(['2026-01-01', '2026-01-02', '2026-01-03', '2026-02-01', '2026-02-02']))).toBe(3);
+    expect(bestStreak(new Set())).toBe(0);
+  });
+
+  it('totals weeks, recent consistency and minutes per subject', () => {
+    const today = '2026-12-16'; // Wednesday
+    const sessions = [session('2026-12-14', 60, { subjectId: 'cardio' }), session('2026-12-16', 30, { subjectId: 'pneumo' }), session('2026-12-08', 45, { subjectId: 'cardio' })];
+    const done = lesson({ id: 'l1', subjectId: 'pneumo', status: 'done', doneAt: new Date(2026, 11, 15, 10).getTime(), durationMinutes: 90 });
+    const activity = { lessons: [done], sessions, reviews: [] };
+    expect(weeklyTotals(activity, today, 2)).toEqual([{ start: '2026-12-07', minutes: 45 }, { start: '2026-12-14', minutes: 180 }]);
+    expect(consistency(activity, today, 7)).toEqual({ studied: 3, minutes: 180, perStudyDay: 60 });
+    expect(minutesBySubject(activity, '2026-12-10')).toEqual([['pneumo', 120], ['cardio', 60]]);
   });
 });
