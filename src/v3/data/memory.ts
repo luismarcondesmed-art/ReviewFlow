@@ -36,8 +36,29 @@ const GRADE = {
 
 const timeOf = (r: Review) => new Date(r.at || `${r.date}T12:00:00`);
 
+/** Reviews in the last FINAL_DAYS before the exam make up the reta final. */
+export const FINAL_DAYS = 14;
+
+/**
+ * Reta final: a topic whose next review would fall on or after the exam, and that was not reviewed in
+ * the final stretch, is brought back inside it. Topics are spread over the stretch (by id) so they do
+ * not all land on the same day; the last 2 days before the exam stay free.
+ */
+export function capForExam(dueAt: LocalDate, lastReview: LocalDate, examDate: LocalDate | undefined, key: string): LocalDate {
+  if (!examDate || dueAt < examDate || lastReview >= examDate) return dueAt;
+  const finalStart = addDays(examDate, -FINAL_DAYS);
+  if (lastReview >= finalStart) return dueAt;
+  let hash = 0;
+  for (const ch of key) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const spread = FINAL_DAYS - 2;
+  const day = addDays(finalStart, hash % spread);
+  return day > lastReview ? day : addDays(lastReview, 1);
+}
+
 /** Replays a topic's reviews (any order in, chronological replay) into its FSRS-7 memory state. */
-export function replayMemory(reviews: Review[], fsrs: Profile['fsrs'], priority?: SchedulePriority): MemoryState | undefined {
+export function replayMemory(
+  reviews: Review[], fsrs: Profile['fsrs'], priority?: SchedulePriority, exam?: { date?: LocalDate; key: string },
+): MemoryState | undefined {
   const history = [...reviews].sort((a, b) => timeOf(a).getTime() - timeOf(b).getTime());
   if (history.length === 0) return undefined;
   const scheduler = definition.create({
@@ -56,7 +77,7 @@ export function replayMemory(reviews: Review[], fsrs: Profile['fsrs'], priority?
   const last = history[history.length - 1];
   // A review is never due again on the same day it was done.
   const due = localDate(new Date(card.dueAt));
-  const dueAt = due > last.date ? due : addDays(last.date, 1);
+  const dueAt = capForExam(due > last.date ? due : addDays(last.date, 1), last.date, exam?.date, exam?.key ?? '');
   const c = card as unknown as { stability: number; stabilityFast?: number; difficulty: number };
   return {
     model: 'fsrs-7', dueAt, stability: c.stability, ...(c.stabilityFast !== undefined ? { stabilityFast: c.stabilityFast } : {}),

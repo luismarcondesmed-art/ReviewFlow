@@ -38,10 +38,12 @@ const cleanErrors = (errors?: ErrorCounts) => {
 export function useStudyActions() {
   const { repo } = useRepository();
   const toast = useToast();
-  const fsrs: Profile['fsrs'] = (useProfile()?.profile ?? defaultProfile(0)).fsrs;
+  const profile = useProfile()?.profile ?? defaultProfile(0);
+  const fsrs: Profile['fsrs'] = profile.fsrs;
+  const exam = (id: string) => ({ date: profile.examDate, key: id });
 
   async function save(topic: Omit<Topic, 'createdAt' | 'updatedAt'> & Partial<Topic>, reviews: Review[]) {
-    repo.put('topics', [{ ...topic, memory: replayMemory(reviews, fsrs, topic.priority) }]);
+    repo.put('topics', [{ ...topic, memory: replayMemory(reviews, fsrs, topic.priority, exam(topic.id)) }]);
   }
 
   return {
@@ -103,7 +105,7 @@ export function useStudyActions() {
       };
       const history = await repo.list('reviews', { field: 'targetId', equals: topic.id });
       repo.put('reviews', [r]);
-      const memory = replayMemory([...history, r], fsrs, topic.priority);
+      const memory = replayMemory([...history, r], fsrs, topic.priority, exam(topic.id));
       repo.put('topics', [{ ...topic, memory }]);
       const when = memory ? new Date(`${memory.dueAt}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }) : '';
       if (!input.quiet) {
