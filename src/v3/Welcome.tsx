@@ -26,11 +26,12 @@ function useNeedsWelcome() {
 
   useEffect(() => {
     if (!looksEmpty || dismissed) return;
-    if (mode === 'local') { setConfirmed(true); return; }
+    if (mode === 'local' || !repo.confirmed) { setConfirmed(true); return; }
     if (!navigator.onLine) { setConfirmed(false); return; }
     let alive = true;
-    // getDoc/getDocs go to the server when online, so an empty local cache cannot fool this check.
-    void Promise.all([repo.get('profile', 'me'), repo.list('schedules'), repo.list('topics')])
+    // Wait until these collections reflect the server, so an empty device cache cannot fool this check.
+    void repo.confirmed(['profile', 'schedules', 'topics'])
+      .then(() => Promise.all([repo.get('profile', 'me'), repo.list('schedules'), repo.list('topics')]))
       .then(([profile, plans, list]) => { if (alive) setConfirmed(!profile && plans.length === 0 && list.length === 0); })
       .catch(() => { if (alive) setConfirmed(false); });
     return () => { alive = false; };

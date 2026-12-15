@@ -4,14 +4,17 @@ Os tipos estão em `src/domain/entities.ts`. O acesso aos dados passa pela inter
 
 ## Firestore como banco do app
 
-A 3.0 não tem banco local próprio nem código de sincronização. O Firestore, com cache offline persistente, faz esse papel:
+O Firestore, com cache offline persistente, guarda os dados. Por cima dele, o repositório sincronizado (`src/data/syncedRepository.ts`) mantém as coleções em memória e gasta pouco do plano Spark (dezembro de 2026):
 
-- **Offline:** as leituras vêm do aparelho e as gravações entram numa fila, enviada quando a conexão volta. A tela não espera o servidor: `put` devolve os registros na hora, e `synced` só informa quando o servidor confirmou.
+- **Leituras locais:** as telas leem das tabelas em memória (`watch`, `list`, `get`), nunca do servidor.
+- **Só o que mudou:** cada gravação leva `serverAt` (hora do servidor). Cada coleção é acompanhada com a consulta `serverAt > última marca`, guardada em `rf3-sync:{uid}` no localStorage. Abrir o app lê só o que mudou desde a última visita. A primeira visita num aparelho, ou depois de o navegador limpar o cache, lê a coleção inteira uma vez.
+- **Abertura instantânea:** uma cópia das tabelas fica no localStorage (`rf3-boot:{uid}:{coleção}`). Quem já usou o app abre com os dados antes de o SDK do Firebase carregar. O que for feito nesse intervalo vai para uma fila (`rf3-outbox:{uid}`), enviada quando o Firestore conecta. Coleções grandes demais para o localStorage carregam do Firestore.
+- **Offline:** as gravações entram na fila do Firestore e são enviadas quando a conexão volta. A tela não espera o servidor: `put` devolve os registros na hora, e `synced` só informa quando o servidor confirmou.
 - **Tempo real:** `watch` avisa a tela a cada mudança, seja desta aba, de outra aba ou de outro aparelho.
 - **Conta:** um login anônimo é criado na primeira visita, que precisa de internet. Na etapa 8 ele pode virar login Google sem perder os dados.
 - **Caminho:** `users/{uid}/{coleção}/{id}`. As regras (`firebase/firestore.rules`) só deixam cada conta ler e gravar o próprio caminho.
 
-`createMemoryRepository` implementa a mesma interface em memória e serve para os testes e para rodar o app sem as variáveis do Firebase.
+Sem as variáveis do Firebase (desenvolvimento local, testes de ponta a ponta), o mesmo repositório roda sem servidor (`createMemoryBackend`). `createMemoryRepository` é a versão mínima usada nos testes unitários.
 
 A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada) não é tocada. A 3.0 não importa dados dela.
 
@@ -34,7 +37,7 @@ A 2.0 (banco `reviewflow` no IndexedDB e sincronização por chave compartilhada
 
 - **IDs estáveis.** Registros criados no app usam `crypto.randomUUID()`. Aulas importadas usam `{idDoCronograma}~{idDaAula}` (o Firestore não aceita `/` em IDs). Matérias usam o nome normalizado (`Cálculo I` → `calculo-i`), então dois cronogramas que citam a mesma disciplina apontam para a mesma Matéria.
 - **Reimportação.** Importar de novo o mesmo cronograma atualiza as aulas alteradas, não regrava as iguais, mantém o progresso (status e data de conclusão) e apaga as aulas que saíram do arquivo. O resultado informa quantas foram adicionadas, atualizadas, removidas e mantidas.
-- **Exclusão de verdade.** O Firestore propaga exclusões entre aparelhos, então não há marca `deleted` como na 2.0.
+- **Exclusão por marca.** `remove` grava uma lápide (`{ id, deleted: true, createdAt, updatedAt }`) em vez de apagar o documento, porque a consulta "mudou desde" não enxerga um documento apagado. As telas nunca veem lápides.
 - **FSRS.** Temas e cartões guardam o estado de memória (`memory`, modelo `fsrs-7`), mas a fonte da verdade são as revisões: o estado sempre pode ser recalculado repetindo-as em ordem.
 - **Formato.** Mudanças em uma entidade devem continuar lendo documentos antigos (campos novos opcionais). Se isso não bastar, a mudança vem com um passo de migração e teste.
 

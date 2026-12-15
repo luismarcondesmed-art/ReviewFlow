@@ -1,5 +1,6 @@
-import { createContext, type ReactNode, use, useEffect, useState } from 'react';
-import { createMemoryRepository, type StudyRepository } from '../../data/repository';
+import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react';
+import type { StudyRepository } from '../../data/repository';
+import { bootUid, createMemoryBackend, createSyncedRepository, localStorageBoot, setBootUid, type SyncedRepository } from '../../data/syncedRepository';
 import { firebaseConfig, hasFirebaseConfig } from './firebaseConfig';
 
 export type StorageMode = 'cloud' | 'local';
@@ -13,34 +14,70 @@ export function useRepository() {
   return state;
 }
 
-async function connect(onWriteError: (error: unknown) => void): Promise<RepositoryState> {
-  // Without Firebase variables (local dev, e2e tests) the app runs on an in-memory store.
-  if (!hasFirebaseConfig()) return { repo: createMemoryRepository(), mode: 'local' };
-  const { createFirestoreRepository } = await import('../../data/firestoreRepository');
-  const { repo, uid } = await createFirestoreRepository(firebaseConfig(), { onWriteError });
-  return { repo, mode: 'cloud', uid };
-}
-
-type Status = { kind: 'loading' } | { kind: 'ready'; state: RepositoryState } | { kind: 'error'; message: string };
+type Status =
+  | { kind: 'loading' }
+  | { kind: 'ready'; state: RepositoryState; repo: SyncedRepository; attached: boolean }
+  | { kind: 'error'; message: string };
 
 const errorCode = (error: unknown) => (error as { code?: string } | null)?.code ?? (error instanceof Error ? error.message : String(error));
 
+/**
+ * Opens the data. In cloud mode a device that has been here before opens at once from its localStorage
+ * snapshot, and Firestore is connected in the background; the first visit waits for the connection.
+ * Without Firebase variables (local dev, e2e tests) the same repository runs without a server.
+ */
+function initialStatus(onWriteError: (error: unknown) => void): Status {
+  if (!hasFirebaseConfig()) {
+    const repo = createSyncedRepository();
+    repo.attach(createMemoryBackend());
+    return { kind: 'ready', state: { repo, mode: 'local' }, repo, attached: true };
+  }
+  const uid = bootUid();
+  if (!uid) return { kind: 'loading' };
+  const repo = createSyncedRepository({ boot: localStorageBoot(uid), onWriteError });
+  return { kind: 'ready', state: { repo, mode: 'cloud', uid }, repo, attached: false };
+}
+
 export function RepositoryProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<Status>({ kind: 'loading' });
+  const reportRef = useRef<(error: unknown) => void>(() => undefined);
+  const onWriteError = (error: unknown) => reportRef.current(error);
+  const [status, setStatus] = useState<Status>(() => initialStatus(onWriteError));
   const [attempt, setAttempt] = useState(0);
   const [writeError, setWriteError] = useState<string | null>(null);
+  const [offline, setOffline] = useState<string | null>(null);
+  reportRef.current = error => setWriteError(errorCode(error));
+  const needsBackend = status.kind === 'loading' || (status.kind === 'ready' && !status.attached);
+  const waiting = status.kind === 'ready' && !status.attached ? status : undefined;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` only exists to re-run the connection on retry.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` only re-runs the connection on retry; the snapshot repo is fixed for the page.
   useEffect(() => {
+    if (!needsBackend) return;
     let active = true;
-    connect(error => { if (active) setWriteError(errorCode(error)); })
-      .then(state => { if (active) setStatus({ kind: 'ready', state }); })
+    import('../../data/firestoreRepository')
+      .then(m => m.connectFirestore(firebaseConfig()))
+      .then(({ uid, backend }) => {
+        if (!active) return;
+        if (waiting) {
+          // Another account than the snapshot's (the browser lost the login): start over on this one.
+          if (waiting.state.uid !== uid) { setBootUid(uid); location.reload(); return; }
+          waiting.repo.attach(backend);
+          setOffline(null);
+          setStatus({ ...waiting, attached: true });
+          return;
+        }
+        setBootUid(uid);
+        const repo = createSyncedRepository({ boot: localStorageBoot(uid), onWriteError });
+        repo.attach(backend);
+        setStatus({ kind: 'ready', state: { repo, mode: 'cloud', uid }, repo, attached: true });
+      })
       .catch((error: unknown) => {
         console.error('[reviewflow3] storage failed', error);
-        if (active) setStatus({ kind: 'error', message: errorCode(error) });
+        if (!active) return;
+        if (waiting) setOffline(errorCode(error));
+        else setStatus({ kind: 'error', message: errorCode(error) });
       });
     return () => { active = false; };
-  }, [attempt]);
+  }, [needsBackend, attempt]);
 
   if (status.kind === 'loading') return <p className="rf-center" role="status">Carregando…</p>;
   // Never open an empty app when storage fails: the user would think their data is gone.
@@ -60,6 +97,12 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
         <div className="rf-banner" role="alert">
           <span>Uma alteração não foi salva no servidor e foi desfeita ({writeError}).</span>
           <button type="button" onClick={() => setWriteError(null)}>Ok</button>
+        </div>
+      )}
+      {offline && (
+        <div className="rf-banner" role="status">
+          <span>Sem conexão com seus dados na nuvem. O que você fizer fica guardado neste aparelho e é enviado depois.</span>
+          <button type="button" onClick={() => { setOffline(null); setAttempt(a => a + 1); }}>Tentar de novo</button>
         </div>
       )}
       {children}

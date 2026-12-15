@@ -3,6 +3,7 @@ import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import { type Backup, buildBackup, countRows, parseBackup, planRestore, type RestorePlan } from '../domain/backup';
 import { localDate } from '../domain/dates';
 import { type AccountInfo, clearPendingSwitch, currentAccount, linkGoogle, peekPendingSwitch, signOutAccount, switchToGoogle } from './data/account';
+import { clearBoot } from '../data/syncedRepository';
 import { readAll, restoreBackup, settle } from './data/backupIO';
 import { firebaseConfig } from './data/firebaseConfig';
 import { useRepository } from './data/RepositoryProvider';
@@ -113,6 +114,8 @@ function AccountActions({ info, onChange }: { info: AccountInfo; onChange: (info
         const next = await createFirestoreRepository(firebaseConfig());
         await settle((await restoreBackup(next.repo, buildBackup(mine, Date.now()))).synced);
       }
+      // The snapshot on this device belongs to the old account.
+      clearBoot();
       location.reload();
     } catch (e) {
       console.error('[reviewflow3] switch account failed', e);
@@ -124,6 +127,7 @@ function AccountActions({ info, onChange }: { info: AccountInfo; onChange: (info
   const leave = async () => {
     setBusy(true);
     await signOutAccount();
+    clearBoot();
     location.reload();
   };
 
@@ -172,7 +176,7 @@ function BackupActions() {
   const { repo } = useRepository();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [last, setLast] = useState(() => Number(localStorage.getItem(LAST_BACKUP_KEY)) || 0);
+  const [last, setLast] = useState(() => { try { return Number(localStorage.getItem(LAST_BACKUP_KEY)) || 0; } catch { return 0; } });
   const [pending, setPending] = useState<{ backup: Backup; skipped: string[]; preview: RestorePlan }>();
   const [error, setError] = useState<string>();
 
@@ -182,7 +186,7 @@ function BackupActions() {
       const now = Date.now();
       const backup = buildBackup(await readAll(repo), now);
       download(`reviewflow-backup-${localDate(new Date(now))}.json`, JSON.stringify(backup, null, 1));
-      localStorage.setItem(LAST_BACKUP_KEY, String(now));
+      try { localStorage.setItem(LAST_BACKUP_KEY, String(now)); } catch { /* reminder just shows again */ }
       setLast(now);
       toast({ message: `Backup com ${countRows(backup.collections)} item(ns) baixado` });
     } finally { setBusy(false); }

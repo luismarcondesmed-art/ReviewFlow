@@ -24,6 +24,11 @@ export interface StudyRepository {
    */
   put<K extends CollectionName>(collection: K, rows: Draft<EntityTypes[K]>[]): { rows: EntityTypes[K][]; synced: Promise<void> };
   remove(collection: CollectionName, ids: string[]): { synced: Promise<void> };
+  /**
+   * Resolves once these collections reflect the server (not only the device). Absent when there is no
+   * server: the local state is then the whole truth.
+   */
+  confirmed?(collections: CollectionName[]): Promise<void>;
 }
 
 /** Stamps createdAt (if new) and updatedAt. */

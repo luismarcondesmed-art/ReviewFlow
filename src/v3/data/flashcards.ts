@@ -57,7 +57,7 @@ export function useFlashcardActions() {
     },
 
     async deleteCard(card: Card) {
-      const reviews = (await repo.list('reviews')).filter(r => r.targetKind === 'card' && r.targetId === card.id);
+      const reviews = (await repo.list('reviews', { field: 'targetId', equals: card.id })).filter(r => r.targetKind === 'card');
       repo.remove('reviews', reviews.map(r => r.id));
       repo.remove('cards', [card.id]);
       toast({ message: 'Cartão excluído.', undo: () => { repo.put('cards', [card]); repo.put('reviews', reviews); } });
@@ -70,7 +70,7 @@ export function useFlashcardActions() {
         id: newId(), createdAt: at, updatedAt: at, targetKind: 'card', targetId: card.id, at, date: localDate(new Date(at)), rating,
         ...(durationSeconds ? { durationSeconds: Math.round(durationSeconds) } : {}),
       };
-      const history = (await repo.list('reviews')).filter(r => r.targetKind === 'card' && r.targetId === card.id);
+      const history = (await repo.list('reviews', { field: 'targetId', equals: card.id })).filter(r => r.targetKind === 'card');
       const memory = replayMemory([...history, review], profile.fsrs, undefined, { date: profile.examDate, key: card.id });
       repo.put('reviews', [review]);
       repo.put('cards', [{ ...card, ...(memory ? { memory } : {}) }]);
