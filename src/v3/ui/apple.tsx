@@ -88,13 +88,13 @@ export function Widget({
 }: { title: string; icon: IconName; tint?: string; span?: 1 | 2 | 4; children: ReactNode; onClick?: () => void; label?: string }) {
   const body = (
     <>
-      <span className="rf-widget-title" style={tint ? { color: tint } : undefined}><Icon name={icon} size={15} /> {title}</span>
+      <span className="rf-widget-title"><span className="rf-widget-icon" style={tint ? { color: tint } : undefined}><Icon name={icon} size={15} /></span> {title}</span>
       {children}
     </>
   );
   const className = `rf-widget rf-span-${span}`;
   return onClick
-    ? <button type="button" className={`${className} rf-widget-button`} onClick={onClick} aria-label={label}>{body}</button>
+    ? <button type="button" className={`${className} rf-widget-button`} onClick={onClick} title={label}>{body}</button>
     : <section className={className} aria-label={label ?? title}>{body}</section>;
 }
 

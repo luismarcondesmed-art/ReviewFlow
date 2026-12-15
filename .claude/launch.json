@@ -29,6 +29,20 @@
         "VITE_RF3_LOCAL": "true"
       },
       "port": 3010
+    },
+    {
+      "name": "reviewflow-nova-build",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--outDir",
+        "dev-dist/nova-local",
+        "--port",
+        "3020",
+        "--strictPort"
+      ],
+      "port": 3020
     }
   ]
 }

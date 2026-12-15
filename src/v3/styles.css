@@ -750,7 +750,8 @@ fieldset.rf-stepper { border: 0; margin: 0; padding: 0; min-width: 0; }
 .rf-agenda-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .rf-agenda-weekday { text-align: center; font-size: var(--text-xs); font-weight: 600; color: var(--ink-2); text-transform: uppercase; padding-block: var(--s1); }
 .rf-agenda-day { position: relative; display: grid; align-content: space-between; justify-items: start; min-height: 3.6rem; padding: 6px; border: 1.5px solid transparent; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; text-align: start; }
-.rf-agenda-day[data-outside] { opacity: .45; }
+.rf-agenda-day[data-outside] { background: transparent; box-shadow: none; }
+.rf-agenda-day[data-outside] .rf-agenda-num { color: var(--ink-2); font-weight: 450; }
 .rf-agenda-day[data-past]:not([data-today]) .rf-agenda-num { color: var(--ink-2); }
 .rf-agenda-day[data-today] .rf-agenda-num { display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
 .rf-agenda-day[aria-pressed='true'] { border-color: var(--accent); }
@@ -822,7 +823,7 @@ fieldset.rf-stepper { border: 0; margin: 0; padding: 0; min-width: 0; }
 .rf-bar { inline-size: 100%; max-inline-size: 2rem; border-radius: 6px 6px 3px 3px; background: color-mix(in oklab, var(--accent) 45%, transparent); transition: block-size .4s var(--ease, ease); }
 .rf-bars li[data-current] .rf-bar { background: var(--accent); }
 .rf-bar-value { font-size: var(--text-xs, .72rem); color: var(--ink-2); min-block-size: 1em; }
-.rf-bar-label { font-size: var(--text-xs, .72rem); color: var(--ink-3, var(--ink-2)); white-space: nowrap; }
+.rf-bar-label { font-size: var(--text-xs, .72rem); color: var(--ink-2); white-space: nowrap; }
 span.rf-meter { display: block; }
 .rf-progress-meter { margin-block: var(--s2); }
 .rf-subject-time .rf-meter { margin-block: 2px 0; }
@@ -908,7 +909,7 @@ span.rf-meter { display: block; }
 .rf-week-tile { display: grid; justify-items: center; gap: 4px; padding: var(--s2) 2px; border-radius: var(--radius); background: var(--surface-2); min-width: 0; }
 .rf-week-tile > span { font-size: var(--text-xs); font-weight: 700; color: var(--ink-2); }
 .rf-week-tile > strong { font-size: var(--text-sm); font-weight: 750; white-space: nowrap; }
-.rf-week-tile[data-off] > strong { color: var(--ink-3, var(--ink-2)); font-weight: 600; }
+.rf-week-tile[data-off] > strong { color: var(--ink-2); font-weight: 600; }
 .rf-week-tile .rf-counter { flex-direction: column-reverse; gap: 4px; }
 .rf-week-tile .rf-counter output { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .rf-week-tile .rf-counter button { inline-size: 1.7rem; block-size: 1.7rem; font-size: .95rem; }
@@ -1094,3 +1095,15 @@ span.rf-meter { display: block; }
 .rf-flash-done p { margin: 0; color: var(--ink-2); }
 .rf-flash-done-icon { display: grid; place-items: center; inline-size: 3.5rem; block-size: 3.5rem; border-radius: 50%; background: color-mix(in oklab, var(--ok) 16%, transparent); color: var(--ok); }
 .rf-flash-done-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); }
+
+/* Status colours as text: mixed toward the label colour so they keep 4.5:1 on light and dark. */
+:root { --ok-ink: color-mix(in oklab, var(--ok) 58%, var(--ink)); --warn-ink: color-mix(in oklab, var(--warn) 58%, var(--ink)); --danger-ink: color-mix(in oklab, var(--danger) 70%, var(--ink)); }
+.rf-flash-due[data-state='new'], .rf-deck-done, .rf-flash-rate button[data-rating='4'] { color: var(--ok-ink); }
+.rf-flash-rate button[data-rating='2'] { color: var(--warn-ink); }
+.rf-flash-rate button[data-rating='1'] { color: var(--danger-ink); }
+.rf-skip {
+  position: fixed; z-index: 100; inset-block-start: .5rem; inset-inline-start: .5rem; padding: .6rem 1rem; border-radius: var(--radius);
+  background: var(--accent); color: var(--accent-ink); font-weight: 650; transform: translateY(-200%); transition: transform var(--fast) var(--ease);
+}
+.rf-skip:focus { transform: none; }
+.rf-main:focus { outline: none; }

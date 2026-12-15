@@ -23,6 +23,9 @@ import { AiPromptSheet } from './PresetsPage';
 
 type Result = { title: string; summary: string; warnings: string[] };
 
+/** File Handling API (installed app opening a .json); not in TypeScript's DOM types yet. */
+interface LaunchQueue { setConsumer: (consumer: (params: { files: readonly FileSystemFileHandle[] }) => void | Promise<void>) => void }
+
 export function CronogramaPage() {
   const schedules = useCollection('schedules');
   const lessons = useCollection('lessons');
@@ -33,6 +36,15 @@ export function CronogramaPage() {
   const [dropped, setDropped] = useState('');
   const [dragging, setDragging] = useState(false);
   const [creating, setCreating] = useState(false);
+
+  // Opened from the system ("Abrir com ReviewFlow" on a .json, installed app): same import sheet.
+  useEffect(() => {
+    const queue = (window as Window & { launchQueue?: LaunchQueue }).launchQueue;
+    queue?.setConsumer(async params => {
+      const file = await params.files[0]?.getFile();
+      if (file) { setDropped(await file.text()); setImporting(true); }
+    });
+  }, []);
 
   // Dropping a .json anywhere in the window opens the import sheet with the file already read.
   useEffect(() => {

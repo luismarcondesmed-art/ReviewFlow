@@ -1,4 +1,6 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { createHash } from 'crypto'
+import { readFileSync } from 'fs'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import { resolve, dirname } from 'path'
@@ -19,6 +21,48 @@ function rewriteNova(req: { url?: string; headers: { accept?: string } }, _res: 
   const path = req.url?.split('?')[0] ?? ''
   if (/^\/nova(\/[^.]*)?$/.test(path) && req.headers.accept?.includes('text/html')) req.url = '/nova/index.html'
   next()
+}
+
+// 3.0 offline support: after the bundle is written, emit nova/sw.js with every file the 3.0 entry can
+// load (static and lazy imports, their CSS and assets), so the app opens without a network after one
+// visit. Very large chunks (the 2.0 schedule presets) are left to the runtime cache instead.
+const NOVA_SW_MAX_BYTES = 1_500_000
+const novaServiceWorker: Plugin = {
+  name: 'reviewflow-nova-sw',
+  enforce: 'post',
+  apply: 'build',
+  // vite-plugin-pwa adds the 2.0 manifest link to every page; the 3.0 page declares its own.
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, ctx) {
+      return ctx.path.replace(/\\/g, '/').endsWith('/nova/index.html') ? html.replace(/\s*<link rel="manifest" href="\/manifest\.webmanifest"\s*\/?>/, '') : html
+    },
+  },
+  generateBundle(_options, bundle) {
+    type Item = (typeof bundle)[string]
+    const chunks = Object.values(bundle).filter((c): c is Extract<Item, { type: 'chunk' }> => c.type === 'chunk')
+    const entry = chunks.find(c => c.isEntry && (c.facadeModuleId ?? '').replace(/\\/g, '/').endsWith('/nova/index.html'))
+    if (!entry) throw new Error('3.0 entry chunk not found for the service worker')
+    const byName = new Map(chunks.map(c => [c.fileName, c]))
+    const files = new Set<string>()
+    const seen = new Set<string>()
+    const visit = (name: string) => {
+      const chunk = byName.get(name)
+      if (!chunk || seen.has(name)) return
+      seen.add(name)
+      if (chunk === entry || chunk.code.length <= NOVA_SW_MAX_BYTES) files.add(name)
+      const meta = (chunk as unknown as { viteMetadata?: { importedCss: Set<string>; importedAssets: Set<string> } }).viteMetadata
+      for (const css of meta?.importedCss ?? []) files.add(css)
+      for (const asset of meta?.importedAssets ?? []) files.add(asset)
+      for (const next of [...chunk.imports, ...chunk.dynamicImports]) visit(next)
+    }
+    visit(entry.fileName)
+    const urls = ['/nova/index.html', '/nova/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', ...[...files].sort().map(f => `/${f}`)]
+    // The version changes with the file list and with the worker code itself.
+    const template = readFileSync(resolve(__dirname, 'nova/sw.template.js'), 'utf8')
+    const version = createHash('sha256').update(template).update(urls.join('\n')).digest('hex').slice(0, 12)
+    this.emitFile({ type: 'asset', fileName: 'nova/sw.js', source: template.replace('__VERSION__', version).replace('[/* PRECACHE */]', JSON.stringify(urls)) })
+  },
 }
 
 export default defineConfig(({ mode }) => {
@@ -65,7 +109,9 @@ export default defineConfig(({ mode }) => {
         devOptions: {
           enabled: false
         }
-      })
+      }),
+      // After VitePWA, so its manifest link is already in the 3.0 page when this removes it.
+      novaServiceWorker,
     ],
     base: '/',
     define: {

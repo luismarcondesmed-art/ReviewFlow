@@ -1,3 +1,4 @@
+import { promptInstall, useCanInstall } from './ui/install';
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import { type Backup, buildBackup, countRows, parseBackup, planRestore, type RestorePlan } from '../domain/backup';
 import { localDate } from '../domain/dates';
@@ -73,6 +74,7 @@ export function AccountMenu({ place }: { place: 'sidebar' | 'navbar' }) {
           <p className="rf-account-status"><Icon name={mode === 'local' ? 'cloudOff' : 'cloud'} size={15} /> {status}</p>
           {mode === 'cloud' && info && <AccountActions info={info} onChange={setInfo} />}
           <BackupActions />
+          <InstallAction />
         </div>
       )}
     </div>
@@ -150,6 +152,18 @@ function AccountActions({ info, onChange }: { info: AccountInfo; onChange: (info
         <Button variant="ghost" onClick={() => setConfirmOut(true)}>Sair desta conta</Button>
       )}
       {error && <p className="rf-account-ask rf-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** Shown only while the browser offers to install the 3.0 as an app. */
+function InstallAction() {
+  const canInstall = useCanInstall();
+  if (!canInstall) return null;
+  return (
+    <div className="rf-account-block">
+      <p className="rf-account-label">App <small>· abre sem internet</small></p>
+      <Button variant="secondary" icon="download" onClick={() => void promptInstall()}>Instalar no aparelho</Button>
     </div>
   );
 }

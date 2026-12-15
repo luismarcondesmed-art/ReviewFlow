@@ -266,7 +266,7 @@ export function AppearanceControls() {
   const a = useAppearance();
   return (
     <div className="rf-set-rows">
-      <div className="rf-set-row"><span>Tema</span><Choice label="Tema" value={a.theme} options={THEMES} onChange={theme => setAppearance({ theme })} render={o => THEME_SHORT[o.id]} /></div>
+      <div className="rf-set-row"><span>Tema</span><Choice label="Tema" value={a.theme} options={THEMES.map(t => ({ id: t.id, label: THEME_SHORT[t.id] }))} onChange={theme => setAppearance({ theme })} /></div>
       <div className="rf-set-row"><span>Cor</span><Choice label="Cor de destaque" value={a.accent} options={ACCENTS} onChange={accent => setAppearance({ accent })} render={o => <i className="rf-swatch" style={{ background: ACCENT_SWATCH[o.id] }} />} /></div>
       <div className="rf-set-row"><span>Títulos</span><Choice label="Fonte dos títulos" value={a.font} options={FONTS} onChange={font => setAppearance({ font })} render={o => <span style={{ fontFamily: FONT_FAMILY[o.id] }}>Aa</span>} /></div>
       <div className="rf-set-row"><span>Texto</span><Choice label="Tamanho do texto" value={a.textSize} options={TEXT_SIZES} onChange={textSize => setAppearance({ textSize })} render={o => <span className={o.id === 'large' ? 'rf-text-large' : undefined}>A</span>} /></div>

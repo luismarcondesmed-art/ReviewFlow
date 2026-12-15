@@ -1,0 +1,26 @@
+{
+  "id": "/nova/",
+  "name": "ReviewFlow",
+  "short_name": "ReviewFlow",
+  "description": "Plano de estudo, revisão espaçada por questões e flashcards com FSRS-7.",
+  "lang": "pt-BR",
+  "start_url": "/nova/hoje",
+  "scope": "/nova/",
+  "display": "standalone",
+  "background_color": "#f2f2f7",
+  "theme_color": "#2c5aa0",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Hoje", "url": "/nova/hoje" },
+    { "name": "Revisar", "url": "/nova/revisar" },
+    { "name": "Estudar flashcards", "short_name": "Flashcards", "url": "/nova/flashcards/estudar" }
+  ],
+  "file_handlers": [
+    { "action": "/nova/cronograma", "accept": { "application/json": [".json"] } }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" }
+}

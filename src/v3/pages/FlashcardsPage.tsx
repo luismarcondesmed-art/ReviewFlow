@@ -339,9 +339,9 @@ export function FlashStudyPage() {
       {current && (
         <button
           type="button" className="rf-flash-card" data-flipped={flipped || undefined} key={`${current.id}-${index}`}
-          aria-label={flipped ? 'Resposta mostrada' : 'Mostrar resposta'} onClick={() => setFlipped(true)}
+          aria-expanded={flipped} onClick={() => setFlipped(true)}
         >
-          <span className="rf-flash-face rf-flash-front">
+          <span className="rf-flash-face rf-flash-front" aria-hidden={flipped}>
             <small>{current.memory ? 'Revisão' : 'Novo'}</small>
             <span className="rf-flash-text">{current.front}</span>
           </span>

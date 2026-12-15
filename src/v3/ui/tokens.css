@@ -57,7 +57,7 @@
   --surface-3: light-dark(#d9d9de, #363c47);
   --material: light-dark(rgb(255 255 255 / .72), rgb(31 35 42 / .74));
   --ink: light-dark(#000000, #eef1f6);
-  --ink-2: light-dark(rgb(60 60 67 / .64), rgb(214 223 238 / .66));
+  --ink-2: light-dark(rgb(60 60 67 / .8), rgb(214 223 238 / .7));
   --ink-3: light-dark(rgb(60 60 67 / .36), rgb(214 223 238 / .34));
   --line: light-dark(rgb(60 60 67 / .14), rgb(150 165 190 / .16));
   --danger: light-dark(#ff3b30, #ff453a);
@@ -90,7 +90,7 @@
 :root[data-theme='amoled'] {
   color-scheme: dark;
   --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --surface-3: #3a3a3c; --material: rgb(30 30 32 / .72);
-  --ink: #ffffff; --ink-2: rgb(235 235 245 / .64); --ink-3: rgb(235 235 245 / .32); --line: rgb(84 84 88 / .5);
+  --ink: #ffffff; --ink-2: rgb(235 235 245 / .7); --ink-3: rgb(235 235 245 / .32); --line: rgb(84 84 88 / .5);
 }
 
 :root[data-font='sans'] { --font-serif: var(--font-sans); }
@@ -98,7 +98,7 @@
 :root[data-font='newsreader'] { --font-serif: 'Newsreader', Georgia, serif; }
 
 :root[data-accent='azul'] {
-  --accent: light-dark(#0a5bd6, #5b9dff);
+  --accent: light-dark(#0a5bd6, #6eaaff);
   --accent-ink: light-dark(#ffffff, #04173a);
   --accent-soft: light-dark(rgb(10 91 214 / .1), rgb(91 157 255 / .18));
 }

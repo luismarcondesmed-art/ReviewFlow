@@ -40,6 +40,7 @@
     "ts-fsrs": "^6.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@babel/core": "^7.29.17",
     "@biomejs/biome": "2.6.10",
     "@playwright/test": "^1.65.2",

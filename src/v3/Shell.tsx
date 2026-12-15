@@ -103,6 +103,7 @@ export function Shell() {
     <NavTitleProvider value={setCompactTitle}>
       <OverlayProvider>
         <div className="rf-shell">
+          <a href="#conteudo" className="rf-skip">Pular para o conteúdo</a>
           <Sidebar />
           <div className="rf-content">
             <header className="rf-navbar" data-compact={compactTitle !== null}>
@@ -118,7 +119,7 @@ export function Shell() {
               </span>
             </header>
 
-            <main className="rf-main">
+            <main className="rf-main" id="conteudo" tabIndex={-1}>
               <Outlet />
             </main>
           </div>
