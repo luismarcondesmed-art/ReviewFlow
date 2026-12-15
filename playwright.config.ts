@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// End-to-end tests for the 3.0 app (/nova). They run against the Vite dev server with the
+// End-to-end tests for the 3.0 app. They run against the Vite dev server with the
 // in-memory store (VITE_RF3_LOCAL=true), so they never touch Firebase.
 const PORT = 4310;
 
@@ -17,7 +17,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/nova/`,
+    url: `http://localhost:${PORT}/`,
     env: { VITE_RF3_LOCAL: 'true' },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

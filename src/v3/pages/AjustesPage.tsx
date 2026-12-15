@@ -290,7 +290,7 @@ export function AjustesPage() {
         <AppearanceControls />
       </Section>
 
-      <p className="rf-pref-about">ReviewFlow 3.0 · prévia</p>
+      <p className="rf-pref-about">ReviewFlow 3.0 · <a href="/classico/">abrir a versão clássica (2.0)</a></p>
     </div>
   );
 }

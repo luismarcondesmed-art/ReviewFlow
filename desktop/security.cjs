@@ -5,7 +5,7 @@ function localAsset(root, input) {
   if (url.protocol !== 'reviewflow:' || url.hostname !== 'app') throw new Error('Invalid app origin');
   const pathname = decodeURIComponent(url.pathname);
   if (pathname.includes('\\') || pathname.includes('\0')) throw new Error('Invalid path');
-  const target = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+  const target = path.resolve(root, '.' + (pathname.endsWith('/') ? `${pathname}index.html` : pathname));
   if (!target.startsWith(path.resolve(root) + path.sep)) throw new Error('Path outside application');
   return target;
 }

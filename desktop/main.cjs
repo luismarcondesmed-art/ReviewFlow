@@ -29,7 +29,8 @@ async function createWindow() {
   contents.setWindowOpenHandler(({ url }) => { if (allowedExternal(url)) void shell.openExternal(url); return { action: 'deny' }; });
   contents.on('will-attach-webview', event => event.preventDefault());
   mainWindow.once('ready-to-show', () => mainWindow.show());
-  await mainWindow.loadURL('reviewflow://app/');
+  // The desktop app keeps the 2.0 (now served at /classico); the 3.0 at the root is the web/PWA app.
+  await mainWindow.loadURL('reviewflow://app/classico/');
 }
 
 if (ownsLock) app.whenReady().then(async () => {

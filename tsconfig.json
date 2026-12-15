@@ -18,7 +18,7 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["vite-plugin-pwa/client", "vite/client"]
+    "types": ["vite/client"]
   },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

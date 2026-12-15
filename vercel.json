@@ -1,8 +1,29 @@
 {
   "rewrites": [
-    { "source": "/nova", "destination": "/nova/index.html" },
-    { "source": "/nova/(.*)", "destination": "/nova/index.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/classico",
+      "destination": "/classico/index.html"
+    },
+    {
+      "source": "/classico/(.*)",
+      "destination": "/classico/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/nova",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/nova/:path((?!sw\\.js$).*)",
+      "destination": "/:path",
+      "permanent": false
+    }
   ],
   "headers": [
     {

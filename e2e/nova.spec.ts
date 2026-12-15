@@ -3,11 +3,11 @@ import { expect, type Page, test } from '@playwright/test';
 
 /** The section link in whichever navigation is on screen (sidebar on desktop, tab bar on phones). */
 const section = (page: Page, path: string) =>
-  page.getByRole('navigation', { name: 'Seções' }).locator(`a[href="/nova/${path}"]`);
+  page.getByRole('navigation', { name: 'Seções' }).locator(`a[href="/${path}"]`);
 
 test('opens on Hoje and moves between the four tabs', async ({ page }) => {
-  await page.goto('/nova/');
-  await expect(page).toHaveURL(/\/nova\/hoje$/);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/hoje$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   await expect(page.getByText('Modo local').filter({ visible: true })).toBeVisible();
 
@@ -20,21 +20,33 @@ test('opens on Hoje and moves between the four tabs', async ({ page }) => {
 });
 
 test('unknown routes fall back to Hoje', async ({ page }) => {
-  await page.goto('/nova/nao-existe');
-  await expect(page).toHaveURL(/\/nova\/hoje$/);
+  await page.goto('/nao-existe');
+  await expect(page).toHaveURL(/\/hoje$/);
+});
+
+test('old /nova links open the same page at the root', async ({ page }) => {
+  await page.goto('/nova/revisar');
+  await expect(page).toHaveURL(/localhost:\d+\/revisar$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Revisões' })).toBeVisible();
+});
+
+test('the classic 2.0 app stays available at /classico', async ({ page }) => {
+  const response = await page.goto('/classico/');
+  expect(response?.ok()).toBe(true);
+  await expect(page).toHaveTitle(/clássico/);
 });
 
 const openAccountMenu = (page: import('@playwright/test').Page) => page.locator('.rf-account-menu > button:visible').first().click();
 
 test('settings show the default profile', async ({ page }) => {
-  await page.goto('/nova/ajustes');
+  await page.goto('/ajustes');
   await openAccountMenu(page);
   await expect(page.getByRole('dialog', { name: 'Conta e dados' }).getByText('Local, só nesta aba')).toBeVisible();
   await expect(page.getByText('90%', { exact: true })).toBeVisible();
 });
 
 test('imports a schedule from pasted JSON and reports errors in plain language', async ({ page }) => {
-  await page.goto('/nova/cronograma');
+  await page.goto('/cronograma');
   await expect(page.getByText('Nenhum cronograma ainda')).toBeVisible();
   await page.getByRole('button', { name: /Importar arquivo ou JSON/ }).click();
 
@@ -64,7 +76,7 @@ test('marks today\'s lesson as done', async ({ page }) => {
   const schedule = {
     title: 'Teste', blocks: [{ title: 'Semana 1', lessons: [{ title: 'Limites', subject: 'Cálculo', date, durationMinutes: 50 }] }],
   };
-  await page.goto('/nova/cronograma');
+  await page.goto('/cronograma');
   await page.getByRole('button', { name: /Importar arquivo ou JSON/ }).click();
   await page.getByLabel('Ou cole o JSON').fill(JSON.stringify(schedule));
   await page.getByRole('button', { name: 'Importar', exact: true }).click();
@@ -84,7 +96,7 @@ test('marks today\'s lesson as done', async ({ page }) => {
 });
 
 test('appearance choices apply at once and survive a reload', async ({ page }) => {
-  await page.goto('/nova/visual');
+  await page.goto('/visual');
   await page.getByRole('button', { name: /Newsreader/ }).click();
   await page.getByRole('button', { name: /Vinho/ }).click();
   await page.getByRole('radio', { name: 'Escuro' }).check();
@@ -98,7 +110,7 @@ test('appearance choices apply at once and survive a reload', async ({ page }) =
 });
 
 test('help buttons explain a concept without leaving the page', async ({ page }) => {
-  await page.goto('/nova/ajustes');
+  await page.goto('/ajustes');
   await page.getByRole('button', { name: 'O que é retenção desejada?' }).click();
   await expect(page.getByRole('dialog', { name: 'retenção desejada' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -106,11 +118,11 @@ test('help buttons explain a concept without leaving the page', async ({ page })
 });
 
 test('adds a ready-made schedule and shows its lessons on Hoje', async ({ page }) => {
-  await page.goto('/nova/cronograma');
+  await page.goto('/cronograma');
   await page.getByRole('button', { name: /Usar um pronto/ }).click();
   await page.getByRole('button', { name: /Concurso FAFIPA/ }).click();
   await page.getByRole('button', { name: 'Adicionar cronograma' }).click();
-  await expect(page).toHaveURL(/\/nova\/cronograma\/preset-fafipa$/);
+  await expect(page).toHaveURL(/\/cronograma\/preset-fafipa$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Concurso FAFIPA — Médico' })).toBeVisible();
 
   await section(page, 'hoje').click();
@@ -119,7 +131,7 @@ test('adds a ready-made schedule and shows its lessons on Hoje', async ({ page }
 });
 
 test('records a mock exam and shows it in the history', async ({ page }) => {
-  await page.goto('/nova/simulados');
+  await page.goto('/simulados');
   await page.getByRole('button', { name: 'Registrar simulado' }).click();
   await page.getByLabel('Nome', { exact: true }).fill('ENARE 1');
   await page.getByLabel('Acertos', { exact: true }).fill('70');
@@ -130,7 +142,7 @@ test('records a mock exam and shows it in the history', async ({ page }) => {
 });
 
 test('completing a lesson adds a topic and a question review updates the stats', async ({ page }) => {
-  await page.goto('/nova/cronograma/prontos');
+  await page.goto('/cronograma/prontos');
   await page.getByRole('button', { name: /Concurso FAFIPA/ }).click();
   await page.getByRole('button', { name: 'Adicionar cronograma' }).click();
   await expect(page).toHaveURL(/preset-fafipa$/);
@@ -155,7 +167,7 @@ test('completing a lesson adds a topic and a question review updates the stats',
 });
 
 test('logs a question block from the + button and files the errors in the notebook', async ({ page }) => {
-  await page.goto('/nova/cronograma/prontos');
+  await page.goto('/cronograma/prontos');
   await page.getByRole('button', { name: /Concurso FAFIPA/ }).click();
   await page.getByRole('button', { name: 'Adicionar cronograma' }).click();
   await page.getByRole('checkbox', { name: /Interpretação de Texto/ }).first().click();
@@ -188,7 +200,7 @@ test('logs a question block from the + button and files the errors in the notebo
 });
 
 test('builds a plan from pasted edital text and shows what is seen and missing', async ({ page }) => {
-  await page.goto('/nova/cronograma');
+  await page.goto('/cronograma');
   await page.getByRole('button', { name: /Montar pelo edital/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plano pelo edital' })).toBeVisible();
   await page.getByLabel(/Cole o conteúdo programático/).fill(`LÍNGUA PORTUGUESA (10 questões): 1. Interpretação de textos. 2. Ortografia oficial. 3. Crase.
@@ -213,7 +225,7 @@ CONHECIMENTOS ESPECÍFICOS (25 questões): Atenção Básica; Saúde da Família
 });
 
 test('builds a plan from scratch, practises questions on a lesson and sees it on the agenda', async ({ page }) => {
-  await page.goto('/nova/cronograma');
+  await page.goto('/cronograma');
   await page.getByRole('button', { name: /Montar do zero/ }).click();
   await page.getByLabel('Nome do plano').fill('Meu plano');
   await page.getByRole('button', { name: 'Criar e adicionar aulas' }).click();
@@ -248,7 +260,7 @@ test('builds a plan from scratch, practises questions on a lesson and sees it on
 });
 
 test('first run, day tasks and a free focus session on Hoje', async ({ page }) => {
-  await page.goto('/nova/hoje');
+  await page.goto('/hoje');
   const welcome = page.getByRole('region', { name: 'Bem-vindo ao ReviewFlow' });
   await welcome.getByLabel('Objetivo').fill('Residência 2027');
   await welcome.getByRole('button', { name: 'Continuar' }).click();
@@ -285,7 +297,7 @@ test('restores a backup, shows detailed progress and exports everything', async 
       sessions: [{ id: 's1', date: today, kind: 'study', minutes: 90, subjectId: 'cardio', createdAt: 1, updatedAt: 1 }],
     },
   };
-  await page.goto('/nova/ajustes');
+  await page.goto('/ajustes');
   await openAccountMenu(page);
   await page.locator('.rf-file-btn input').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
   await expect(page.getByText('2 itens novos')).toBeVisible();
@@ -298,7 +310,7 @@ test('restores a backup, shows detailed progress and exports everything', async 
 
   await page.keyboard.press('Escape'); // Close the account menu, which can cover the sidebar links.
   // A reload would empty the in-memory store, so navigate inside the app.
-  await page.locator('a[href="/nova/progresso"]:visible').first().click();
+  await page.locator('a[href="/progresso"]:visible').first().click();
   const bySubject = page.getByRole('region', { name: 'Tempo por matéria · 30 dias' });
   await expect(bySubject.getByText('Cardiologia')).toBeVisible();
   await expect(bySubject.getByText('1 h 30')).toBeVisible();
@@ -306,7 +318,7 @@ test('restores a backup, shows detailed progress and exports everything', async 
 });
 
 test('flashcards: create a deck, import cards, study and reschedule them', async ({ page }) => {
-  await page.goto('/nova/flashcards');
+  await page.goto('/flashcards');
   await page.getByLabel('Nome do baralho').first().fill('Farmacologia');
   await page.getByRole('button', { name: 'Criar' }).click();
   await expect(page.getByRole('heading', { name: 'Farmacologia', level: 1 })).toBeVisible();

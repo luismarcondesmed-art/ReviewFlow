@@ -14,7 +14,13 @@ listenForInstall();
 
 // Offline support (built by vite.config.ts). Not in dev, where files change on every save.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => { void navigator.serviceWorker.register('/nova/sw.js', { scope: '/nova/' }); });
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    // The preview used to live under /nova with its own worker; drop it so it cannot serve the old page.
+    void navigator.serviceWorker.getRegistrations().then(list => {
+      for (const reg of list) if (new URL(reg.scope).pathname.startsWith('/nova')) void reg.unregister();
+    });
+  });
 }
 
 const root = document.getElementById('root');

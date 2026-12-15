@@ -1,10 +1,10 @@
-// ReviewFlow 3.0 service worker (scope /nova/). Built from nova/sw.template.js by vite.config.ts, which
+// ReviewFlow 3.0 service worker (scope /). Built from pwa/sw.template.js by vite.config.ts, which
 // fills in the version and the list of files to keep offline. Study data does not pass through here:
 // Firestore keeps its own offline copy in IndexedDB.
 const VERSION = '__VERSION__';
 const PRECACHE = [/* PRECACHE */];
 const CACHE = `rf3-${VERSION}`;
-const SHELL = '/nova/index.html';
+const SHELL = '/index.html';
 const NAV_TIMEOUT_MS = 3500;
 
 self.addEventListener('install', event => {
@@ -18,8 +18,9 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    // Also clears the caches of the 2.0 worker (Workbox) that this one replaces at the same address.
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k.startsWith('rf3-') && k !== CACHE).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -58,7 +59,8 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (request.mode === 'navigate') {
-    if (url.pathname === '/nova' || url.pathname.startsWith('/nova/')) event.respondWith(page(request));
+    // The classic 2.0 app (/classico) is online only; old /nova links are redirected by the server.
+    if (!/^\/(classico|nova)(\/|$)/.test(url.pathname)) event.respondWith(page(request));
     return;
   }
   if (url.pathname.startsWith('/assets/') || PRECACHE.includes(url.pathname)) event.respondWith(file(request));

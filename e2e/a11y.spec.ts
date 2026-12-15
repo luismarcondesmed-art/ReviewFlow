@@ -7,12 +7,12 @@ const PAGES = ['hoje', 'cronograma', 'cronograma/agenda', 'revisar', 'revisar/ba
 for (const scheme of ['light', 'dark'] as const) {
   test(`no accessibility violations (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.goto('/nova/hoje');
+    await page.goto('/hoje');
     await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
     const found: string[] = [];
     for (const path of PAGES) {
       // Navigate inside the app: a reload would empty the in-memory store.
-      await page.evaluate(p => { history.pushState(null, '', `/nova/${p}`); dispatchEvent(new PopStateEvent('popstate')); }, path);
+      await page.evaluate(p => { history.pushState(null, '', `/${p}`); dispatchEvent(new PopStateEvent('popstate')); }, path);
       await expect(page.locator('main h1')).toBeVisible();
       await page.waitForTimeout(400);
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -35,7 +35,7 @@ test('no accessibility violations in flashcards study, account menu and log shee
     return violations.flatMap(v => v.nodes.map(n => `${where}: ${v.id} ${n.target.join(' ')} ${n.html.slice(0, 100)}`));
   };
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/nova/flashcards');
+  await page.goto('/flashcards');
   await page.getByLabel('Nome do baralho').first().fill('Teste');
   await page.getByRole('button', { name: 'Criar' }).click();
   await page.getByRole('button', { name: 'Adicionar cartão' }).click();
@@ -57,7 +57,7 @@ test('no accessibility violations in flashcards study, account menu and log shee
 });
 
 test('the first Tab offers a skip link to the page content', async ({ page }) => {
-  await page.goto('/nova/hoje');
+  await page.goto('/hoje');
   await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible();
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', { name: 'Pular para o conteúdo' });

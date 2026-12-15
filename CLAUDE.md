@@ -1,6 +1,6 @@
 # ReviewFlow — contexto para o Claude
 
-Organizador pessoal de estudos com revisão espaçada (FSRS-7). PWA em React 19 + TypeScript 7 + Vite 8 (Rolldown) + Tailwind 3, com versão desktop em Electron e sincronização opcional via Firebase. Interface e documentação em português; comentários de código em inglês.
+Organizador pessoal de estudos com revisão espaçada (FSRS-7). A 3.0 abre em `/`; a 2.0 fica arquivada em `/classico` (e é o que o app desktop carrega). PWA em React 19 + TypeScript 7 + Vite 8 (Rolldown) + Tailwind 3, com versão desktop em Electron e sincronização opcional via Firebase. Interface e documentação em português; comentários de código em inglês.
 
 Planejamento da 3.0: escopo e etapas em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW-3.0.md); inventário de funções em [docs/REVIEWFLOW-3.0-INVENTARIO.md](docs/REVIEWFLOW-3.0-INVENTARIO.md); linha de base em [docs/REVIEWFLOW-3.0-PONTO-DE-PARTIDA.md](docs/REVIEWFLOW-3.0-PONTO-DE-PARTIDA.md).
 
@@ -12,7 +12,7 @@ npm run dev            # http://localhost:3000 (config de preview em .claude/lau
 npm run lint           # tsc --noEmit + Biome (só no código da 3.0: src/domain, src/data, src/v3, e2e)
 npm test               # vitest (src/**/*.test.ts, ambiente node)
 npm run check          # lint + testes + checagem do desktop — rodar antes de commitar
-npm run test:e2e       # Playwright na 3.0 (/nova), desktop e celular, com armazenamento em memória
+npm run test:e2e       # Playwright na 3.0, desktop e celular, com armazenamento em memória
 npm run build          # bundle + service worker
 ```
 
@@ -23,7 +23,7 @@ npm run build          # bundle + service worker
 
 ## Arquitetura
 
-- `src/index.tsx`: aguarda `localStore.init()` e depois renderiza `App`.
+- 2.0 (arquivada em `/classico`, entrada `classico/index.html`, sem service worker): `src/index.tsx` aguarda `localStore.init()` e depois renderiza `App`.
 - `src/App.tsx`: estado de tela e diálogos, ligando ações às telas. As regras de estudo ficam em `services/studyActions.ts` (funções puras e testadas: criar tema, concluir/editar revisão, simulados, replanejamento do FSRS); os efeitos do app (tema, PWA, lembretes, XP) em `hooks/useAppEnvironment.ts`; `ErrorBoundary` e telas lazy em `src/app/`.
 - `src/hooks/index.ts` → `useSync`: dono dos dados de estudo (`topics`, `simulados`, `config`, `scheduleProgress`, `dailyNotes`). Cuida da persistência local, da mescla entre abas e da sincronização com o Firebase.
 - `src/services/localStore.ts`: dados de estudo no IndexedDB (banco `reviewflow`, stores `kv` e `meta`). As leituras são síncronas, vindas de um cache; as gravações vão em lote; as abas se avisam via BroadcastChannel. Se não houver IndexedDB, usa o localStorage. Os dados de estudo nunca vão direto para o `localStorage`: use `localStore.get/set`.
@@ -33,7 +33,7 @@ npm run build          # bundle + service worker
 - `src/views/view-*.tsx`: telas carregadas sob demanda (lazy). `src/modals/`: um arquivo por modal, carregado na primeira abertura via `MountWhenOpened` (use `portal` para modais abertos de dentro de uma tela: a área de trabalho tem `transform`/`backdrop-filter` e prende `position: fixed`). `src/components/`, `src/utils/`.
 - Cronogramas prontos (`medcofSchedule`, `medreviewSchedule`, `estrategiaSchedule`, `fafipaSchedule`) são dados grandes embutidos no código, cada um num chunk carregado por `services/schedulePresets.ts` (`useSchedulePreset`). Não importe esses arquivos estaticamente.
 - `api/ai/[action].ts`: rota reservada que hoje responde 503. A IA fica desativada (`VITE_ENABLE_AI=false`) e não há chave de provedor no frontend.
-- 3.0 (prévia em `/nova`): entrada `nova/index.html` → `src/v3/main.tsx` (React Router com `basename` `/nova`, quatro abas em `src/v3/pages/`, CSS neutro provisório). O React Compiler é aplicado só a `src/v3/` (`vite.config.ts`). Tipos em `src/domain/`; dados via `StudyRepository` (`src/data/`) com Firestore offline (`users/{uid}/{coleção}`, conta anônima) ou memória quando faltam as variáveis do Firebase ou com `VITE_RF3_LOCAL=true`. Ler dados na tela com `useCollection`. `src/data/syncedRepository.ts` guarda as coleções em memória, abre com uma cópia no localStorage e sincroniza só o que mudou (`serverAt`); exclusão é lápide (`deleted: true`), nunca apagar o documento. Não leia do servidor direto: cada documento lido gasta cota do plano Spark. Sem importar dados da 2.0. `/nova/*` é reescrito para a página da 3.0 no `vercel.json` e no servidor do Vite; o service worker da 2.0 não intercepta `/nova`; a 3.0 tem o seu (`/nova/sw.js`, gerado no build a partir de `nova/sw.template.js`, só em produção) e manifesto em `public/nova/`. `e2e/a11y.spec.ts` audita WCAG 2.1 AA com axe: cores novas precisam de 4,5:1. Plano em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW-3.0.md); modelo em [docs/MODELO-DE-DADOS-3.0.md](docs/MODELO-DE-DADOS-3.0.md).
+- 3.0 (em `/`): entrada `index.html` → `src/v3/main.tsx` (React Router na raiz, quatro abas em `src/v3/pages/`, CSS neutro provisório). O React Compiler é aplicado só a `src/v3/` (`vite.config.ts`). Tipos em `src/domain/`; dados via `StudyRepository` (`src/data/`) com Firestore offline (`users/{uid}/{coleção}`, conta anônima) ou memória quando faltam as variáveis do Firebase ou com `VITE_RF3_LOCAL=true`. Ler dados na tela com `useCollection`. `src/data/syncedRepository.ts` guarda as coleções em memória, abre com uma cópia no localStorage e sincroniza só o que mudou (`serverAt`); exclusão é lápide (`deleted: true`), nunca apagar o documento. Não leia do servidor direto: cada documento lido gasta cota do plano Spark. Sem importar dados da 2.0. Links antigos `/nova/*` redirecionam para `/*` (`vercel.json` e plugin `siteRoutes` no Vite). Service worker da 3.0 em `/sw.js` (gerado no build a partir de `pwa/sw.template.js`, só em produção; substitui o Workbox da 2.0 e apaga os caches dele); `/nova/sw.js` é um worker que se remove. Manifesto em `public/manifest.webmanifest`. `e2e/a11y.spec.ts` audita WCAG 2.1 AA com axe: cores novas precisam de 4,5:1. Plano em [docs/REVIEWFLOW-3.0.md](docs/REVIEWFLOW-3.0.md); modelo em [docs/MODELO-DE-DADOS-3.0.md](docs/MODELO-DE-DADOS-3.0.md).
 - `desktop/`: Electron (`main.cjs`, `security.cjs` com testes `node --test`).
 
 ## Convenções

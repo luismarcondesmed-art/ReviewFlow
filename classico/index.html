@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ReviewFlow clássico (2.0)</title>
+    <meta name="robots" content="noindex">
+    <meta name="description" content="Planejador de estudos com Repetição Espaçada automática para estudantes de todas as áreas. Organize revisões e simulados.">
+    
+    <!-- Google AdSense -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6526249232306742" crossorigin="anonymous"></script>
+
+    <!-- Performance Optimizations -->
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://reviewflow.vercel.app/">
+    <meta property="og:title" content="ReviewFlow • Estudos e revisões">
+    <meta property="og:description" content="Estude qualquer área com inteligência. Repetição espaçada automática e métricas de desempenho.">
+    <meta property="og:image" content="/icon-512.png">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="ReviewFlow • Estudos e revisões">
+    <meta property="twitter:description" content="Estude qualquer área com inteligência. Repetição espaçada automática e métricas de desempenho.">
+    <meta property="twitter:image" content="/icon-512.png">
+    
+    <!-- PWA Configuration -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f3f6">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+    
+    <!-- iOS Support -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ReviewFlow">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    
+    <!-- Windows Support -->
+    <meta name="msapplication-TileColor" content="#3b82f6">
+    <meta name="msapplication-TileImage" content="/icon-192.png">
+
+    <link rel="icon" type="image/png" href="/icon-192.png">
+    
+    
+    <style>
+        :root { 
+            --glass-border: rgba(0,0,0,0.06); 
+            --glass-bg: rgba(255,255,255,0.92); 
+        }
+        .dark { 
+            --glass-border: rgba(255,255,255,0.08); 
+            --glass-bg: rgba(18,18,21,0.92); 
+        }
+        body { 
+            font-family: 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+            -webkit-tap-highlight-color: transparent; 
+            background-color: #f3f3f6;
+        }
+        .dark body {
+            background-color: #19191d;
+        }
+        ::-webkit-scrollbar { width: 0px; background: transparent; } 
+        @media (min-width: 1024px) {
+            ::-webkit-scrollbar { width: 6px; }
+            ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); border-radius: 10px; }
+            .dark ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); }
+        }
+        .glass-panel { background: var(--glass-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--glass-border); }
+        
+        /* Safe Area Utilities for iOS */
+        .safe-top { padding-top: env(safe-area-inset-top); }
+        .pt-safe { padding-top: env(safe-area-inset-top); }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        .mb-safe { margin-bottom: env(safe-area-inset-bottom); }
+
+        /* Hide number input spinners */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-200 transition-colors duration-200 overflow-x-hidden selection:bg-blue-500/20">
+    <div id="root"></div>
+    <script type="module" src="/src/index.tsx"></script>
+</body>
+</html>

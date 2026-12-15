@@ -14,7 +14,7 @@ import { ProgressoPage } from './pages/placeholders';
 import { VisualPage } from './pages/VisualPage';
 import { DeckPage, FlashcardsPage, FlashStudyPage } from './pages/FlashcardsPage';
 
-export const BASENAME = '/nova';
+export const BASENAME = '/';
 
 
 export const router = createBrowserRouter([
