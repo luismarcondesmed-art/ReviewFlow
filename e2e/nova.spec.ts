@@ -11,7 +11,7 @@ test('opens on Hoje and moves between the four tabs', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible();
   await expect(page.getByText('Modo local').filter({ visible: true })).toBeVisible();
 
-  for (const [path, name] of [['cronograma', 'Plano de estudo'], ['revisar', 'Revisar'], ['progresso', 'Progresso'], ['hoje', 'Hoje']]) {
+  for (const [path, name] of [['cronograma', 'Plano de estudo'], ['revisar', 'Revisões'], ['progresso', 'Progresso'], ['hoje', 'Hoje']]) {
     await section(page, path).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   }
@@ -46,7 +46,7 @@ test('imports a schedule from pasted JSON and reports errors in plain language',
   const example = await readFile('docs/cronograma-exemplo.json', 'utf8');
   await input.fill(example);
   await page.getByRole('button', { name: 'Importar', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('4 aula(s) nova(s)');
+  await expect(page.getByRole('status')).toContainText('4 aulas novas');
   await expect(page.getByRole('list', { name: 'Cronogramas' })).toContainText('Direito Constitucional — TRF 2027');
   await expect(page.getByRole('list', { name: 'Cronogramas' })).toContainText('4 aulas');
 
@@ -54,7 +54,7 @@ test('imports a schedule from pasted JSON and reports errors in plain language',
   await page.getByRole('button', { name: /Importar arquivo ou JSON/ }).click();
   await input.fill(example);
   await page.getByRole('button', { name: 'Importar', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('0 aula(s) nova(s)');
+  await expect(page.getByRole('status')).toContainText('0 aulas novas');
   await expect(page.getByRole('list', { name: 'Cronogramas' })).toContainText('4 aulas');
 });
 
@@ -68,7 +68,7 @@ test('marks today\'s lesson as done', async ({ page }) => {
   await page.getByRole('button', { name: /Importar arquivo ou JSON/ }).click();
   await page.getByLabel('Ou cole o JSON').fill(JSON.stringify(schedule));
   await page.getByRole('button', { name: 'Importar', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('1 aula(s) nova(s)');
+  await expect(page.getByRole('status')).toContainText('1 aula nova');
 
   await section(page, 'hoje').click();
   const lesson = page.getByRole('checkbox', { name: 'Limites' });
@@ -138,7 +138,7 @@ test('completing a lesson adds a topic and a question review updates the stats',
   await expect(page.getByText(/enviada para revisão/)).toBeVisible();
 
   await section(page, 'revisar').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Revisar' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Revisões' })).toBeVisible();
   await page.getByRole('button', { name: /^Revisar Interpretação de Texto/ }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Revisar tema' });
   await sheet.getByLabel('Acertos', { exact: true }).fill('4');
@@ -288,7 +288,7 @@ test('restores a backup, shows detailed progress and exports everything', async 
   await page.goto('/nova/ajustes');
   await openAccountMenu(page);
   await page.locator('.rf-file-btn input').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
-  await expect(page.getByText('2 item(ns) novo(s)')).toBeVisible();
+  await expect(page.getByText('2 itens novos')).toBeVisible();
   await page.getByRole('button', { name: 'Restaurar', exact: true }).click();
   await expect(page.getByText(/Backup restaurado: 2 novo/)).toBeVisible();
 
@@ -313,9 +313,9 @@ test('flashcards: create a deck, import cards, study and reschedule them', async
 
   await page.getByRole('button', { name: 'Importar' }).click();
   await page.getByLabel('Cartões para importar').fill('Antídoto do paracetamol ; N-acetilcisteína\nAntídoto da heparina\tProtamina\nsem separador');
-  await expect(page.getByText('2 cartões · 1 linha(s) sem frente e verso')).toBeVisible();
+  await expect(page.getByText('2 cartões · 1 linha sem frente e verso')).toBeVisible();
   await page.getByRole('button', { name: 'Importar 2' }).click();
-  await expect(page.getByText('2 cartões importados, 1 linha(s) ignorada(s).')).toBeVisible();
+  await expect(page.getByText('2 cartões importados, 1 linha ignorada.')).toBeVisible();
 
   await page.getByRole('link', { name: 'Estudar 2' }).click();
   await expect(page.getByText('Cartão 1 de 2')).toBeVisible();

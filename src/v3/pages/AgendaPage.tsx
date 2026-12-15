@@ -8,7 +8,7 @@ import { useProfile } from '../data/useProfile';
 import { useRepository } from '../data/RepositoryProvider';
 import { useToday } from '../data/useToday';
 import { LargeTitle } from '../ui/apple';
-import { formatMinutes, Help, Skeleton } from '../ui/components';
+import { formatMinutes, Help, Skeleton, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
 import { LessonRow } from './HojePage';
@@ -100,7 +100,7 @@ export function AgendaPage() {
               {days.slice(w * 7, w * 7 + 7).map(d => {
                 const level = loadLevel(d);
                 const pending = d.lessons.filter(l => l.status !== 'done').length;
-                const label = `${longDay(d.date)}: ${d.lessons.length} aula(s), ${d.reviews} revisão(ões), ${formatMinutes(d.minutes)} de ${formatMinutes(d.available)}. ${LEVEL_LABEL[level]}`;
+                const label = `${longDay(d.date)}: ${plural(d.lessons.length, 'aula', 'aulas')}, ${plural(d.reviews, 'revisão', 'revisões')}, ${formatMinutes(d.minutes)} de ${formatMinutes(d.available)}. ${LEVEL_LABEL[level]}`;
                 return (
                   <button
                     key={d.date} type="button" aria-label={label} aria-pressed={d.date === selected}
@@ -123,7 +123,7 @@ export function AgendaPage() {
         </div>
         <p className="rf-agenda-legend rf-muted rf-small">
           <span data-level="light" /> Folgado <span data-level="full" /> Cheio <span data-level="over" /> Acima do tempo · a = aulas, r = revisões
-          {overloaded > 0 && <strong> · {overloaded} dia(s) acima do tempo neste mês</strong>}
+          {overloaded > 0 && <strong> · {plural(overloaded, 'dia', 'dias')} acima do tempo neste mês</strong>}
         </p>
       </section>
 
@@ -136,7 +136,7 @@ export function AgendaPage() {
           {day.reviews > 0 && (
             <Link to="/revisar" className="rf-cell rf-cell-button rf-agenda-reviews">
               <Icon name="undo" size={18} />
-              <span>{day.reviews} revisão(ões) {day.date === today ? 'para hoje' : 'previstas'}</span>
+              <span>{plural(day.reviews, 'revisão', 'revisões')} {day.date === today ? 'para hoje' : day.reviews === 1 ? 'prevista' : 'previstas'}</span>
               <Icon name="chevronRight" size={16} />
             </Link>
           )}

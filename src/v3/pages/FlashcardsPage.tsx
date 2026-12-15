@@ -10,14 +10,13 @@ import { useStudyActions } from '../data/study';
 import { useCollection } from '../data/useCollection';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle } from '../ui/apple';
-import { Button, EmptyState, Skeleton, SubjectChip } from '../ui/components';
+import { Button, EmptyState, Skeleton, SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
 
 // Flashcards: decks of front/back cards scheduled one by one by FSRS-7. Cards come in by hand or as
 // pasted/opened text (one per line, like Anki's export), and go out the same way.
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function dueLabel(card: Card, today: string) {
   if (!card.memory) return 'novo';
@@ -158,19 +157,18 @@ export function DeckPage() {
     const n = actions.addCards(deck.id, parsed.cards);
     setPaste('');
     setMode(null);
-    toast({ message: `${plural(n, 'cartão importado', 'cartões importados')}${parsed.skipped ? `, ${parsed.skipped} linha(s) ignorada(s)` : ''}.` });
+    toast({ message: `${plural(n, 'cartão importado', 'cartões importados')}${parsed.skipped ? `, ${plural(parsed.skipped, 'linha ignorada', 'linhas ignoradas')}` : ''}.` });
   };
   const readFile = async (file?: File) => { if (file) { setPaste(await file.text()); setMode('import'); } };
 
   return (
     <div className="rf-page">
+      <Link to="/flashcards" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Flashcards</Link>
       <LargeTitle
         title={deck.title}
         eyebrow={`${plural(c.total, 'cartão', 'cartões')} · ${c.due} para revisar · ${c.fresh} novos`}
         trailing={c.today > 0 ? <Link to={`/flashcards/${deck.id}/estudar`} className="rf-btn rf-btn-primary" viewTransition>Estudar {c.today}</Link> : undefined}
-      >
-        <Link to="/flashcards" className="rf-back-link" viewTransition><Icon name="chevronLeft" size={16} />Baralhos</Link>
-      </LargeTitle>
+      />
 
       <div className="rf-deck-toolbar" role="toolbar" aria-label="Ações do baralho">
         <Button icon="plus" variant={mode === 'add' ? 'primary' : 'secondary'} aria-pressed={mode === 'add'} onClick={() => setMode(mode === 'add' ? null : 'add')}>Adicionar cartão</Button>
@@ -209,7 +207,7 @@ export function DeckPage() {
               <input type="file" accept=".txt,.tsv,.csv,text/plain" aria-label="Abrir arquivo de cartões" onChange={e => void readFile(e.target.files?.[0])} />
             </label>
             <span className="rf-muted rf-small" aria-live="polite">
-              {paste.trim() ? `${plural(parsed.cards.length, 'cartão', 'cartões')}${parsed.skipped ? ` · ${parsed.skipped} linha(s) sem frente e verso` : ''}` : 'Tab, “;” ou “|” separam frente e verso. Exportação do Anki funciona.'}
+              {paste.trim() ? `${plural(parsed.cards.length, 'cartão', 'cartões')}${parsed.skipped ? ` · ${plural(parsed.skipped, 'linha', 'linhas')} sem frente e verso` : ''}` : 'Tab, “;” ou “|” separam frente e verso. Exportação do Anki funciona.'}
             </span>
             <Button variant="primary" disabled={!parsed.cards.length} onClick={importCards}>Importar {parsed.cards.length || ''}</Button>
           </div>
@@ -293,14 +291,21 @@ export function FlashStudyPage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Log the time once at the end, as a "flashcards" study session.
-  useEffect(() => {
-    if (!finished || logged || results.length === 0) return;
-    setLogged(true);
+  // Log the time once, as a "flashcards" study session: at the end, or when leaving halfway.
+  const logTime = () => {
+    if (pending.current.logged || pending.current.answered === 0) return;
+    pending.current.logged = true;
     const minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
     study.logSession({ kind: 'flashcards', minutes, deckId, subjectId: deck?.subjectId });
     toast({ message: `${minutes} min de flashcards registrados.` });
-  }, [finished, logged, results.length, startedAt, study, deckId, deck?.subjectId, toast]);
+  };
+  const pending = useRef({ logged: false, answered: 0, log: logTime });
+  pending.current.answered = results.length;
+  pending.current.log = logTime;
+  useEffect(() => {
+    if (finished && !logged && results.length > 0) { setLogged(true); pending.current.log(); }
+  }, [finished, logged, results.length]);
+  useEffect(() => () => pending.current.log(), []);
 
   if (!allCards || queue === null) return <div className="rf-page"><Skeleton lines={5} /></div>;
 
@@ -329,9 +334,8 @@ export function FlashStudyPage() {
 
   return (
     <div className="rf-page rf-flash-page">
-      <LargeTitle title={title} eyebrow={`Cartão ${Math.min(index + 1, total)} de ${total}`}>
-        <Link to={back} className="rf-back-link" viewTransition><Icon name="chevronLeft" size={16} />Sair</Link>
-      </LargeTitle>
+      <Link to={back} className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Sair</Link>
+      <LargeTitle title={title} eyebrow={`Cartão ${Math.min(index + 1, total)} de ${total}`} />
       <div className="rf-flash-progress" role="progressbar" aria-label="Progresso da sessão" aria-valuemin={0} aria-valuemax={total} aria-valuenow={index}>
         <span style={{ inlineSize: `${(index / total) * 100}%` }} />
       </div>

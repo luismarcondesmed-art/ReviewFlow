@@ -56,17 +56,23 @@ function LogForm({ prefill, onClose }: { prefill: LogPrefill; onClose: () => voi
   const reasonsUsed = Object.values(errors).reduce((a, b) => a + (b ?? 0), 0);
   const lastNotes = topic ? [...reviews].filter(r => r.targetId === topic.id && r.notes).sort((a, b) => b.at - a.at)[0]?.notes : undefined;
   const makesReview = Boolean(topic) && kind !== 'theory' && (t > 0 || kind === 'review');
-  const needsRating = makesReview && !rating;
+  const newWithQuestions = isNewTopic && withQuestions && t > 0;
+  const needsRating = (makesReview || newWithQuestions) && !rating;
   const canSave = !invalid && !needsRating && (Number(minutes) > 0 || t > 0 || makesReview) && (topic || subjectId || isNewTopic || lesson) && !(isNewTopic && !subjectId);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!canSave) return;
     let topicId = topic?.id;
-    if (!topicId && isNewTopic) topicId = await study.addTopic(topicText.trim(), subjectId, true);
     const questions = withQuestions && t > 0 ? { correct: c, total: t } : undefined;
     let reviewId: string | undefined;
     let nextDue: string | undefined;
+    if (!topicId && isNewTopic) {
+      // Questions logged with a new topic become its first study, so the score counts and schedules it.
+      const first = questions && rating ? { rating, questions, notes, errors } : undefined;
+      topicId = await study.addTopic(topicText.trim(), subjectId, true, first);
+      if (first) reviewId = `${topicId}~0`;
+    }
     if (topic && makesReview && rating) {
       ({ reviewId, nextDue } = await study.review(topic, { rating, correct: questions?.correct, total: questions?.total, notes, errors, quiet: true }));
     }
@@ -125,10 +131,10 @@ function LogForm({ prefill, onClose }: { prefill: LogPrefill; onClose: () => voi
       {withQuestions && t > 0 && !invalid && (
         <div className="rf-log-score">
           <strong className="rf-num">{Math.round((c / t) * 100)}%</strong>
-          <span>{topic ? (rating ? <>Nota do FSRS-7: <b>{RATING_LABELS[rating]}</b>.</> : 'Com menos de 5 questões, escolha abaixo como foi.') : 'Sem tema, conta nas estatísticas mas não agenda revisão.'}</span>
+          <span>{topic || isNewTopic ? (rating ? <>Nota do FSRS-7: <b>{RATING_LABELS[rating]}</b>.</> : 'Com menos de 5 questões, escolha abaixo como foi.') : 'Sem tema, conta nas estatísticas mas não agenda revisão.'}</span>
         </div>
       )}
-      {makesReview && (
+      {(makesReview || newWithQuestions) && (
         <div className="rf-field">
           <Segmented label="Como foi" value={manual ?? (auto ? (String(auto) as `${ReviewRating}`) : ('' as `${ReviewRating}`))} options={RATINGS} onChange={setManual} />
         </div>

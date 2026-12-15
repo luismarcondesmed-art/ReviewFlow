@@ -9,7 +9,8 @@ import { PresetsPage } from './pages/PresetsPage';
 import { RevisarPage } from './pages/RevisarPage';
 import { SimuladosPage } from './pages/SimuladosPage';
 import { HojePage } from './pages/HojePage';
-import { AjustesPage, ProgressoPage } from './pages/placeholders';
+import { AjustesPage } from './pages/AjustesPage';
+import { ProgressoPage } from './pages/placeholders';
 import { VisualPage } from './pages/VisualPage';
 import { DeckPage, FlashcardsPage, FlashStudyPage } from './pages/FlashcardsPage';
 

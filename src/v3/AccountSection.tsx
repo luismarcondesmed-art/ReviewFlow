@@ -7,7 +7,7 @@ import { clearBoot } from '../data/syncedRepository';
 import { readAll, restoreBackup, settle } from './data/backupIO';
 import { firebaseConfig } from './data/firebaseConfig';
 import { useRepository } from './data/RepositoryProvider';
-import { Button } from './ui/components';
+import { Button, plural } from './ui/components';
 import { Icon } from './ui/Icon';
 import { useToast } from './ui/toast';
 
@@ -188,7 +188,7 @@ function BackupActions() {
       download(`reviewflow-backup-${localDate(new Date(now))}.json`, JSON.stringify(backup, null, 1));
       try { localStorage.setItem(LAST_BACKUP_KEY, String(now)); } catch { /* reminder just shows again */ }
       setLast(now);
-      toast({ message: `Backup com ${countRows(backup.collections)} item(ns) baixado` });
+      toast({ message: `Backup com ${plural(countRows(backup.collections), 'item', 'itens')} baixado` });
     } finally { setBusy(false); }
   };
 
@@ -207,7 +207,7 @@ function BackupActions() {
     setBusy(true);
     try {
       const result = await restoreBackup(repo, pending.backup);
-      toast({ message: `Backup restaurado: ${result.added} novo(s), ${result.updated} atualizado(s)` });
+      toast({ message: `Backup restaurado: ${plural(result.added, 'novo', 'novos')}, ${plural(result.updated, 'atualizado', 'atualizados')}` });
       setPending(undefined);
     } finally { setBusy(false); }
   };
@@ -226,7 +226,7 @@ function BackupActions() {
       {pending && (
         <div className="rf-account-restore" aria-live="polite">
           <p className="rf-account-ask rf-num">
-            Backup de {shortDate(pending.backup.exportedAt)}: {pending.preview.added} item(ns) novo(s), {pending.preview.updated} atualizado(s), {pending.preview.kept} mantido(s).
+            Backup de {shortDate(pending.backup.exportedAt)}: {plural(pending.preview.added, 'item novo', 'itens novos')}, {plural(pending.preview.updated, 'atualizado', 'atualizados')}, {plural(pending.preview.kept, 'mantido', 'mantidos')}.
             {pending.skipped.length > 0 && ` Ignorados: ${pending.skipped.join('; ')}.`}
           </p>
           <div className="rf-account-actions">

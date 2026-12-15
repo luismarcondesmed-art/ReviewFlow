@@ -18,7 +18,7 @@ import { TasksCard } from '../TasksCard';
 import { GoogleNudge } from '../GoogleNudge';
 import { WelcomeCard } from '../Welcome';
 import { InsetGroup, LargeTitle, SwipeRow } from '../ui/apple';
-import { Button, formatMinutes, Help, Priority, Skeleton, SubjectChip, subjectColour } from '../ui/components';
+import { Button, formatMinutes, Help, Priority, Skeleton, SubjectChip, subjectColour, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
 import { ReviewSheet, useReviewSheet } from './RevisarPage';
@@ -177,7 +177,7 @@ function NowCard({ today, short, setShort }: { today: string; short: boolean; se
         <div className="rf-now-main">
           <p className="rf-now-eyebrow">AGORA</p>
           <p id="now-title" className="rf-now-title">Tudo em dia.</p>
-          <p className="rf-now-sub">{flashToday > 0 ? `Sem revisões nem aulas para hoje. Que tal os ${flashToday} flashcard(s) do dia?` : 'Sem revisões pendentes nem aulas para hoje. Faça um bloco de questões ou adiante uma aula.'}</p>
+          <p className="rf-now-sub">{flashToday > 0 ? `Sem revisões nem aulas para hoje. Que tal ${flashToday === 1 ? 'o flashcard' : `os ${flashToday} flashcards`} do dia?` : 'Sem revisões pendentes nem aulas para hoje. Faça um bloco de questões ou adiante uma aula.'}</p>
         </div>
         <div className="rf-now-timer">
           <span className="rf-num">00:00</span>
@@ -268,7 +268,7 @@ function PaceCard({ today }: { today: string }) {
     : p.status === 'late' ? 'A data da prova já passou. Atualize o objetivo em Ajustes.'
     : p.status === 'ahead' ? 'No ritmo. Mantendo assim, você termina antes da prova.'
     : p.current >= (p.needed ?? 0) * 0.7
-      ? `Um pouco atrás. ${Math.max(1, Math.ceil((p.needed ?? 0) - p.current))} aula(s) a mais por semana recuperam o ritmo.`
+      ? `Um pouco atrás. ${plural(Math.max(1, Math.ceil((p.needed ?? 0) - p.current)), 'aula', 'aulas')} a mais por semana recuperam o ritmo.`
       : `Bem atrás do necessário. Para fechar o conteúdo, aumente o tempo de estudo, priorize os temas essenciais ou reveja a data em Ajustes.`;
   const tone = p.status === 'ahead' || p.status === 'done' ? 'ok' : 'warn';
   return (
@@ -312,7 +312,7 @@ function GoalsCard({ today }: { today: string }) {
     + topics.filter(t => t.lessonIds.length === 0 && t.createdAt >= startOfDay).length;
   const items = [
     { label: `${due + reviewsDone} revisões`, value: reviewsDone, target: due + reviewsDone, text: `${reviewsDone}/${due + reviewsDone}`, colour: 'var(--ring-1)' },
-    { label: `${goals.newTopics} tema(s) novo(s)`, value: newTopics, target: goals.newTopics, text: `${newTopics}/${goals.newTopics}`, colour: 'var(--warn)' },
+    { label: plural(goals.newTopics, 'tema novo', 'temas novos'), value: newTopics, target: goals.newTopics, text: `${newTopics}/${goals.newTopics}`, colour: 'var(--warn)' },
     { label: `${goals.questions} questões`, value: questions, target: goals.questions, text: `${questions}/${goals.questions}`, colour: 'var(--ring-3)' },
     { label: `${formatMinutes(available)} de estudo`, value: minutes, target: available, text: formatMinutes(minutes), colour: 'var(--ring-2)' },
   ].filter(g => g.target > 0);
@@ -414,7 +414,7 @@ function FocusCard({ today, onOpen }: { today: string; onOpen: (id: string) => v
         <h2 id="focus-title" className="rf-card-title">Onde focar</h2>
         <Help title="onde focar"><p>Cada ponto é um tema com 5 ou mais questões. Para cima, mais importante na prova; para a esquerda, menos acerto. O canto vermelho é onde uma revisão rende mais.</p></Help>
       </div>
-      <div className="rf-matrix" role="img" aria-label={dots.length ? `${dots.filter(d => d.acc < 0.7 && d.imp >= 0.5).length} tema(s) importantes com acerto abaixo de 70%` : 'Sem dados ainda'}>
+      <div className="rf-matrix" role="img" aria-label={dots.length ? `${plural(dots.filter(d => d.acc < 0.7 && d.imp >= 0.5).length, 'tema importante', 'temas importantes')} com acerto abaixo de 70%` : 'Sem dados ainda'}>
         <span className="rf-matrix-hot">cai muito · erro muito</span>
         <span>cai muito · vou bem</span>
         <span>cai pouco · erro</span>
@@ -529,7 +529,7 @@ export function HojePage() {
     if (moved.length === 0) return;
     const before = lessons.filter(l => moved.some(m => m.id === l.id));
     repo.put('lessons', moved.map(l => ({ ...l, updatedAt: Date.now() })));
-    toast({ message: `${moved.length} aula(s) com data nova a partir de hoje`, undo: () => repo.put('lessons', before) });
+    toast({ message: `${plural(moved.length, 'aula', 'aulas')} com data nova a partir de hoje`, undo: () => repo.put('lessons', before) });
   }
 
   return (

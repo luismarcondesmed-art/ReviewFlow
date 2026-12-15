@@ -3,7 +3,7 @@ import type { ErrorCounts, ErrorReason } from '../../domain/entities';
 import { ERROR_REASONS, errorTotals } from '../data/plan';
 import { useCollection } from '../data/useCollection';
 import { InsetGroup, LargeTitle } from '../ui/apple';
-import { SubjectChip } from '../ui/components';
+import { SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { ReviewSheet, shortDay, useReviewSheet } from './RevisarPage';
 
@@ -48,7 +48,7 @@ export function CadernoPage() {
 
   return (
     <div className="rf-page">
-      <LargeTitle title="Caderno de erros" eyebrow={`${entries.length} anotação(ões) · ${allErrors} erro(s) classificados`} />
+      <LargeTitle title="Caderno de erros" eyebrow={`${plural(entries.length, 'anotação', 'anotações')} · ${plural(allErrors, 'erro classificado', 'erros classificados')}`} />
 
       <section className="rf-card" aria-labelledby="motivos-title">
         <h2 id="motivos-title" className="rf-card-title">Por que você erra</h2>

@@ -6,7 +6,7 @@ import { useStudyActions } from '../data/study';
 import { useCollection } from '../data/useCollection';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle } from '../ui/apple';
-import { Button, Segmented, Sheet, SubjectChip } from '../ui/components';
+import { Button, Segmented, Sheet, SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { pct, ReviewSheet, shortDay, TopicRow, useReviewSheet } from './RevisarPage';
 
@@ -94,7 +94,7 @@ export function BancoPage() {
 
   return (
     <div className="rf-page">
-      <Link to="/revisar" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Revisar</Link>
+      <Link to="/revisar" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Revisões</Link>
       <LargeTitle title="Banco de estudo" eyebrow={`${all.length} temas · ${stats.all.total} questões · ${pct(accuracy(stats.all))} de acerto`} />
 
       <InsetGroup id="materias-acerto-title" title="Acerto por matéria" footer="Da matéria com menos acerto para a com mais. Toque para filtrar os temas.">
@@ -103,7 +103,7 @@ export function BancoPage() {
             <button type="button" className="rf-cell rf-cell-button" aria-pressed={subjectFilter === s.id} onClick={() => setSubjectFilter(subjectFilter === s.id ? '' : s.id)}>
               <span className="rf-cell-stack">
                 <SubjectChip id={s.id} name={subjectById.get(s.id)?.name ?? s.id} colour={subjectById.get(s.id)?.color} />
-                <small className="rf-num">{s.count} tema(s) · {s.score.correct}/{s.score.total} questões · {s.score.total - s.score.correct} erros</small>
+                <small className="rf-num">{plural(s.count, 'tema', 'temas')} · {s.score.correct}/{s.score.total} questões · {s.score.total - s.score.correct} erros</small>
               </span>
               <span className="rf-acc-bar" aria-hidden="true"><span style={{ inlineSize: `${(s.acc ?? 0) * 100}%` }} data-low={s.acc !== undefined && s.acc < 0.7} /></span>
               <strong className="rf-num rf-acc-value">{pct(s.acc)}</strong>

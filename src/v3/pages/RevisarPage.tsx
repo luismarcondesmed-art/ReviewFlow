@@ -9,7 +9,7 @@ import { useStudyActions } from '../data/study';
 import { useCollection } from '../data/useCollection';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing, Widget } from '../ui/apple';
-import { Button, Help, Priority, Segmented, Sheet, SubjectChip } from '../ui/components';
+import { Button, Help, Priority, Segmented, Sheet, SubjectChip, plural } from '../ui/components';
 import { useOverlays } from '../overlays';
 import { Icon } from '../ui/Icon';
 
@@ -24,6 +24,15 @@ export function useReviewSheet() {
 }
 
 export function ReviewSheet({ topic, onClose }: { topic: Topic | null; onClose: () => void }) {
+  // Keyed by topic: opening another topic starts with an empty form, not the previous one's numbers.
+  return (
+    <Sheet open={topic !== null} title="Revisar tema" onClose={onClose}>
+      {topic && <ReviewForm key={topic.id} topic={topic} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function ReviewForm({ topic, onClose }: { topic: Topic; onClose: () => void }) {
   const study = useStudyActions();
   const reviews = useCollection('reviews');
   const subjects = useCollection('subjects');
@@ -36,27 +45,25 @@ export function ReviewSheet({ topic, onClose }: { topic: Topic | null; onClose: 
   const invalid = total !== '' && (correct === '' || c > t);
   const auto = total !== '' && !invalid ? ratingFromQuestions(c, t) : undefined;
   const rating = manual ? (Number(manual) as ReviewRating) : auto;
-  const history = (reviews ?? []).filter(r => r.targetId === topic?.id).sort((a, b) => b.at - a.at);
+  const history = (reviews ?? []).filter(r => r.targetId === topic.id).sort((a, b) => b.at - a.at);
   const lastNotes = history.find(r => r.notes)?.notes;
-  const subject = subjects?.find(s => s.id === topic?.subjectId);
+  const subject = subjects?.find(s => s.id === topic.subjectId);
   const { openTreino } = useOverlays();
-  const area = topic ? areaFor(topic.title, subject?.name) : undefined;
+  const area = areaFor(topic.title, subject?.name);
 
   function save(e: FormEvent) {
     e.preventDefault();
-    if (!topic || !rating || invalid) return;
+    if (!rating || invalid) return;
     void study.review(topic, { rating, correct: t ? c : undefined, total: t || undefined, notes });
     onClose();
   }
 
   return (
-    <Sheet open={topic !== null} title="Revisar tema" onClose={onClose}>
-      {topic && (
         <form className="rf-section" onSubmit={save}>
           <div className="rf-detail-head">
             <SubjectChip id={topic.subjectId} name={subject?.name ?? topic.subjectId} colour={subject?.color} />
             <p className="rf-detail-title">{topic.title}</p>
-            <span className="rf-muted rf-small">{history.length - 1 > 0 ? `${history.length - 1} revisão(ões) antes` : 'Primeira revisão'}</span>
+            <span className="rf-muted rf-small">{history.length - 1 > 0 ? `${plural(history.length - 1, 'revisão', 'revisões')} antes` : 'Primeira revisão'}</span>
           </div>
           {lastNotes && <p className="rf-detail-notes"><strong>Da última vez:</strong> {lastNotes}</p>}
           {area && (
@@ -81,8 +88,6 @@ export function ReviewSheet({ topic, onClose }: { topic: Topic | null; onClose: 
           <div className="rf-field"><label htmlFor="rv-notes">O que errei</label><textarea id="rv-notes" rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Pegadinhas, conceitos confundidos… aparece na próxima revisão." /></div>
           <Button type="submit" variant="primary" icon="check" disabled={!rating || invalid}>Salvar revisão</Button>
         </form>
-      )}
-    </Sheet>
   );
 }
 
@@ -158,13 +163,13 @@ export function RevisarPage() {
   return (
     <div className="rf-page">
       <LargeTitle
-        title="Revisar" eyebrow="Revisão por questões · FSRS-7"
+        title="Revisões" eyebrow="Revisão por questões · FSRS-7"
         trailing={<button type="button" className="rf-glass-circle rf-accent-circle" aria-label="Novo tema" onClick={() => setAdding(true)}><Icon name="plus" /></button>}
       />
 
       {missing.length > 0 && (
         <div className="rf-banner-soft">
-          <span><strong>{missing.length}</strong> aula(s) concluída(s) ainda fora do banco de estudo.</span>
+          <span><strong>{missing.length}</strong> {missing.length === 1 ? 'aula concluída' : 'aulas concluídas'} ainda fora do banco de estudo.</span>
           <Button variant="primary" icon="plus" onClick={() => void study.addFromLessons(missing)}>Adicionar</Button>
         </div>
       )}
@@ -172,7 +177,7 @@ export function RevisarPage() {
       <div className="rf-widgets">
         <Widget title="Para hoje" icon="review" tint="var(--ring-3)">
           <p className="rf-widget-number rf-num">{due.length}</p>
-          <p className="rf-widget-caption">{doneToday ? `${doneToday} feita(s) hoje` : due.length ? 'temas para revisar' : 'nada pendente'}</p>
+          <p className="rf-widget-caption">{doneToday ? `${doneToday === 1 ? '1 feita' : `${doneToday} feitas`} hoje` : due.length ? 'temas para revisar' : 'nada pendente'}</p>
         </Widget>
         <Widget title="Acerto (30 dias)" icon="target" tint="var(--ring-2)">
           <p className="rf-widget-number rf-num">{pct(accuracy(month))}</p>

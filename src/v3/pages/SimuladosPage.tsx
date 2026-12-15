@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { type Exam, newId } from '../../domain/entities';
 import { useCollection } from '../data/useCollection';
@@ -6,7 +6,7 @@ import { useRepository } from '../data/RepositoryProvider';
 import { examScore } from '../data/stats';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing, SwipeRow, Widget } from '../ui/apple';
-import { Button, Help, Sheet, SubjectChip } from '../ui/components';
+import { Button, Help, Sheet, SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
 
@@ -24,6 +24,8 @@ export function ExamSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [correct, setCorrect] = useState('');
   const [hard, setHard] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
+  // The sheet stays mounted: each time it opens, the date starts on today (the app may stay open for days).
+  useEffect(() => { if (open) setDate(today); }, [open, today]);
   const t = Number(total);
   const c = Number(correct);
   const valid = Boolean(title.trim()) && t > 0 && correct !== '' && c <= t;
@@ -110,7 +112,7 @@ export function SimuladosPage() {
       <div className="rf-widgets">
         <Widget title="Média" icon="target" tint="var(--ring-3)">
           <p className="rf-widget-number rf-num">{average ?? '—'}{average !== undefined && <small>%</small>}</p>
-          <p className="rf-widget-caption">{sorted.length} simulado(s)</p>
+          <p className="rf-widget-caption">{plural(sorted.length, 'simulado', 'simulados')}</p>
         </Widget>
         <Widget title="Melhor" icon="trophy" tint="var(--subject-4)">
           <p className="rf-widget-number rf-num">{best ?? '—'}{best !== undefined && <small>%</small>}</p>
@@ -160,8 +162,8 @@ export function SimuladosPage() {
             <Button variant="ghost" icon="plus" onClick={() => setOpen(true)}>Registrar o primeiro simulado</Button>
           </li>
         ) : sorted.map(e => (
-          <li key={e.id}>
-            <SwipeRow trailing={{ label: 'Apagar', icon: 'trash', tone: 'danger', run: () => remove(e) }}>
+          // SwipeRow is the list item itself.
+          <SwipeRow key={e.id} trailing={{ label: 'Apagar', icon: 'trash', tone: 'danger', run: () => remove(e) }}>
               <div className="rf-cell">
                 <ProgressRing value={e.total ? e.correct / e.total : 0} size={40} label="Acerto" />
                 <span className="rf-cell-stack">
@@ -170,8 +172,7 @@ export function SimuladosPage() {
                 </span>
                 <button type="button" className="rf-row-action" aria-label={`Apagar ${e.title}`} onClick={() => remove(e)}><Icon name="trash" size={15} /></button>
               </div>
-            </SwipeRow>
-          </li>
+          </SwipeRow>
         ))}
       </InsetGroup>
 

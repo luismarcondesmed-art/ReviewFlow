@@ -123,6 +123,9 @@ export function LoadBar({ planned, available }: { planned: number; available: nu
   );
 }
 
+/** "1 aula", "3 aulas": a count with the right form of the noun. */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 export function formatMinutes(minutes: number) {
   if (minutes < 60) return `${minutes} min`;
   const h = Math.floor(minutes / 60);

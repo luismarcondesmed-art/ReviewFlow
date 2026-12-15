@@ -1,5 +1,7 @@
 import { localDate } from '../../domain/dates';
 import { defaultProfile, type ErrorCounts, type Lesson, newId, type Profile, type Review, type ReviewRating, type SessionKind, type StudySession, type Topic } from '../../domain/entities';
+import type { StudyRepository } from '../../data/repository';
+import type { MemoryState } from '../../domain/entities';
 import { useToast } from '../ui/toast';
 import { replayMemory } from './memory';
 import { useRepository } from './RepositoryProvider';
@@ -34,6 +36,34 @@ const cleanErrors = (errors?: ErrorCounts) => {
   const kept = Object.entries(errors ?? {}).filter(([, v]) => (v ?? 0) > 0);
   return kept.length ? (Object.fromEntries(kept) as ErrorCounts) : undefined;
 };
+
+/**
+ * Recomputes the schedule of every topic and flashcard after a setting that shapes it changed
+ * (retention, maximum interval, exam date). Only rows whose memory changed are written, to spare the
+ * Firestore write quota. Returns how many were rescheduled.
+ */
+export async function rescheduleAll(repo: StudyRepository, profile: Profile) {
+  const [topics, cards, reviews] = await Promise.all([repo.list('topics'), repo.list('cards'), repo.list('reviews')]);
+  const byTarget = new Map<string, Review[]>();
+  for (const r of reviews) byTarget.set(r.targetId, [...(byTarget.get(r.targetId) ?? []), r]);
+  const same = (a?: MemoryState, b?: MemoryState) => a?.dueAt === b?.dueAt && a?.stability === b?.stability && a?.difficulty === b?.difficulty;
+  const exam = (key: string) => ({ date: profile.examDate, key });
+  const changedTopics = topics.flatMap(t => {
+    const history = byTarget.get(t.id)?.filter(r => r.targetKind === 'topic');
+    if (!history?.length) return [];
+    const memory = replayMemory(history, profile.fsrs, t.priority, exam(t.id));
+    return same(memory, t.memory) ? [] : [{ ...t, memory }];
+  });
+  const changedCards = cards.flatMap(c => {
+    const history = byTarget.get(c.id)?.filter(r => r.targetKind === 'card');
+    if (!history?.length) return [];
+    const memory = replayMemory(history, profile.fsrs, undefined, exam(c.id));
+    return same(memory, c.memory) ? [] : [{ ...c, memory }];
+  });
+  if (changedTopics.length) repo.put('topics', changedTopics);
+  if (changedCards.length) repo.put('cards', changedCards);
+  return changedTopics.length + changedCards.length;
+}
 
 export function useStudyActions() {
   const { repo } = useRepository();
@@ -70,11 +100,20 @@ export function useStudyActions() {
       }
     },
 
-    async addTopic(title: string, subjectId: string, quiet = false) {
+    /**
+     * Creates a topic studied today. With `first` (questions logged together with the new topic), the
+     * first study carries that score and grade instead of the default "good".
+     */
+    async addTopic(title: string, subjectId: string, quiet = false, first?: { rating: ReviewRating; questions?: { correct: number; total: number }; notes?: string; errors?: ErrorCounts }) {
       const topic = { id: newId(), title, subjectId, lessonIds: [] };
-      const first = firstStudy(topic.id);
-      repo.put('reviews', [first]);
-      await save(topic, [first]);
+      const base = firstStudy(topic.id);
+      const errors = cleanErrors(first?.errors);
+      const firstReview: Review = first ? {
+        ...base, rating: first.rating, ...(first.questions?.total ? { questions: first.questions } : {}),
+        ...(first.notes?.trim() ? { notes: first.notes.trim() } : {}), ...(errors ? { errors } : {}),
+      } : base;
+      repo.put('reviews', [firstReview]);
+      await save(topic, [firstReview]);
       if (!quiet) toast({ message: `Tema “${title}” criado; primeira revisão agendada.` });
       return topic.id;
     },

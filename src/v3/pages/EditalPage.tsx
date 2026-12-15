@@ -11,7 +11,7 @@ import { useProfile } from '../data/useProfile';
 import { useToday } from '../data/useToday';
 import { useToast } from '../ui/toast';
 import { InsetGroup, LargeTitle } from '../ui/apple';
-import { Button, Help, Segmented } from '../ui/components';
+import { Button, Help, Segmented, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { IMPORTANCE } from '../ui/importance';
 
@@ -30,7 +30,7 @@ function SubjectEditor({ subject, onChange, onRemove }: { subject: EditalSubject
   return (
     <InsetGroup
       id={`disc-${subject.id}`} title={subject.name}
-      trailing={<span className="rf-count">{subject.topics.length} tema(s){subject.questions ? ` · ${subject.questions} questões` : ''}</span>}
+      trailing={<span className="rf-count">{plural(subject.topics.length, 'tema', 'temas')}{subject.questions ? ` · ${subject.questions} questões` : ''}</span>}
     >
       <li className="rf-cell rf-edital-head">
         <label className="rf-sr" htmlFor={`nome-${subject.id}`}>Nome da disciplina</label>
@@ -119,7 +119,7 @@ export function EditalPage() {
       if (profile && ((exam && !profile.examDate) || !profile.examName)) {
         repo.put('profile', [{ ...profile, ...(exam && !profile.examDate ? { examDate: exam } : {}), ...(!profile.examName ? { examName: planTitle } : {}) }]);
       }
-      toast({ message: `Plano criado: ${stats.added} tema(s) até ${day(plan.firstPassEnd)}.` });
+      toast({ message: `Plano criado: ${plural(stats.added, 'tema', 'temas')} até ${day(plan.firstPassEnd)}.` });
       navigate(`/cronograma/${encodeURIComponent(schedule.id)}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -203,7 +203,7 @@ export function EditalPage() {
                   ) : (
                     <div className="rf-pace-note" data-tone="warn">
                       <p>Não cabe: a 1ª passada passa da reta final. Diminua o tempo por tema, aumente as horas em Ajustes{plan.cuttable ? ' ou tire os temas de peso baixo' : ''}.</p>
-                      {plan.cuttable > 0 && <Button variant="secondary" onClick={cutLow}>Tirar {plan.cuttable} tema(s) de peso baixo</Button>}
+                      {plan.cuttable > 0 && <Button variant="secondary" onClick={cutLow}>Tirar {plural(plan.cuttable, 'tema', 'temas')} de peso baixo</Button>}
                     </div>
                   )}
                 </>

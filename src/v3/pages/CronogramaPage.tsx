@@ -15,7 +15,7 @@ import { LessonForm } from '../LessonForm';
 import { useOverlays } from '../overlays';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing } from '../ui/apple';
-import { Button, EmptyState, Help, Segmented, Sheet, Skeleton } from '../ui/components';
+import { Button, EmptyState, Help, Segmented, Sheet, Skeleton, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
 import { LessonRow } from './HojePage';
@@ -96,7 +96,7 @@ export function CronogramaPage() {
                   <ProgressRing value={own.length ? done / own.length : 0} label="Concluído" />
                   <span className="rf-cell-stack">
                     <span className="rf-cell-title">{s.title}</span>
-                    <small>{own.length} aulas · {done} concluída(s)</small>
+                    <small>{plural(own.length, 'aula', 'aulas')} · {plural(done, 'concluída', 'concluídas')}</small>
                   </span>
                   <Icon name="chevronRight" size={16} />
                 </Link>
@@ -169,7 +169,7 @@ function CoverageCard({ lessons, subjectById, today, startDate }: { lessons: Les
     const dates = replanDates(pending, today, { weeklyMinutes: profile.weeklyMinutes });
     const before = pending.map(l => ({ ...l }));
     repo.put('lessons', pending.map(l => ({ ...l, date: dates.get(l.id) ?? l.date })));
-    toast({ message: `${pending.length} aula(s) redistribuída(s) a partir de hoje.`, undo: () => { repo.put('lessons', before); } });
+    toast({ message: `${plural(pending.length, 'aula redistribuída', 'aulas redistribuídas')} a partir de hoje.`, undo: () => { repo.put('lessons', before); } });
   }
 
   return (
@@ -197,7 +197,7 @@ function CoverageCard({ lessons, subjectById, today, startDate }: { lessons: Les
       </p>
       {late.length > 0 && (
         <div className="rf-pace-note" data-tone="warn">
-          <p>{late.length} aula(s) atrasada(s). Redistribuir manda as pendentes, na ordem, para os próximos dias com tempo livre.</p>
+          <p>{plural(late.length, 'aula atrasada', 'aulas atrasadas')}. Redistribuir manda as pendentes, na ordem, para os próximos dias com tempo livre.</p>
           <Button variant="secondary" icon="forward" onClick={replan}>Redistribuir pendentes</Button>
         </div>
       )}
@@ -243,7 +243,7 @@ function PlanActions({ schedule, lessons, subjectById }: { schedule: Schedule; l
         {adding && <LessonForm scheduleId={schedule.id} defaultDate={today} onDone={l => { closeAdding(); toast({ message: `“${l.title}” adicionada` }); }} />}
       </Sheet>
       <Sheet open={deleting} title="Excluir plano" onClose={() => setDeleting(false)}>
-        <p>Excluir <strong>{schedule.title}</strong> e suas {lessons.length} aula(s)? Os temas que já estão nas revisões continuam lá.</p>
+        <p>Excluir <strong>{schedule.title}</strong> e {lessons.length === 1 ? 'sua aula' : `suas ${lessons.length} aulas`}? Os temas que já estão nas revisões continuam lá.</p>
         <div className="rf-detail-actions">
           <Button variant="primary" icon="trash" onClick={remove}>Excluir</Button>
           <Button onClick={() => setDeleting(false)}>Cancelar</Button>
@@ -270,7 +270,7 @@ function FafipaCard() {
             <li key={a}>
               <button type="button" onClick={() => openTreino({ title: AREA_LABELS[a], area: a })}>
                 <span>{AREA_LABELS[a]}</span>
-                <small className="rf-num">{counts.get(a)} questão(ões)</small>
+                <small className="rf-num">{plural(counts.get(a) ?? 0, 'questão', 'questões')}</small>
                 <Icon name="chevronRight" size={14} />
               </button>
             </li>
@@ -391,7 +391,7 @@ function ImportSheet({ open, onClose, onImported, initialText = '' }: { open: bo
       setText('');
       onImported({
         title: schedule.title,
-        summary: `${stats.added} aula(s) nova(s), ${stats.updated} atualizada(s), ${stats.removed} removida(s), ${stats.kept} sem mudança.`,
+        summary: `${plural(stats.added, 'aula nova', 'aulas novas')}, ${plural(stats.updated, 'atualizada', 'atualizadas')}, ${plural(stats.removed, 'removida', 'removidas')}, ${stats.kept} sem mudança.`,
         warnings: formatScheduleIssues(parsed.warnings),
       });
     } catch (error) {
