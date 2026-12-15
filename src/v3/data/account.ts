@@ -14,12 +14,20 @@ export type LinkResult =
   | { kind: 'cancelled' }
   | { kind: 'error'; message: string };
 
+type AuthModule = typeof import('firebase/auth');
+let ready: { auth: ReturnType<AuthModule['getAuth']>; mod: AuthModule } | undefined;
+
 async function firebaseAuth() {
+  if (ready) return ready;
   const [{ getApps }, mod] = await Promise.all([import('firebase/app'), import('firebase/auth')]);
   const app = getApps().find(a => a.name === FIREBASE_APP_NAME);
   if (!app) throw new Error('Firebase não iniciado.');
-  return { auth: mod.getAuth(app), mod };
+  ready = { auth: mod.getAuth(app), mod };
+  return ready;
 }
+
+/** Loads the auth module ahead of the click (the account menu and the Hoje shortcut call it on mount). */
+export const prepareAuth = () => firebaseAuth().then(() => undefined);
 
 const infoOf = (user: { uid: string; isAnonymous: boolean; email: string | null; displayName: string | null }): AccountInfo => ({
   uid: user.uid, anonymous: user.isAnonymous, email: user.email ?? undefined, name: user.displayName ?? undefined,
@@ -34,7 +42,7 @@ const code = (error: unknown) => (error as { code?: string } | null)?.code ?? ''
 
 export function authMessage(error: unknown) {
   switch (code(error)) {
-    case 'auth/popup-blocked': return 'O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente de novo.';
+    case 'auth/popup-blocked': return 'O navegador bloqueou a janela do Google. Toque em “Entrar com Google” de novo; se continuar, permita pop-ups para este site.';
     case 'auth/network-request-failed': return 'Sem conexão. Entrar com Google precisa de internet.';
     case 'auth/operation-not-allowed': return 'O login com Google não está ativado no Firebase (Authentication → Sign-in method).';
     case 'auth/unauthorized-domain': return 'Este endereço não está autorizado no Firebase (Authentication → Settings → Authorized domains).';
@@ -44,13 +52,23 @@ export function authMessage(error: unknown) {
 
 const CANCELLED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled']);
 
-export async function linkGoogle(): Promise<LinkResult> {
-  const { auth, mod } = await firebaseAuth();
+/**
+ * Opens the Google window. Browsers (Safari, Chrome on phones) only allow a popup opened in the same
+ * task as the tap: any await before linkWithPopup turns it into a blocked popup. So, once prepareAuth
+ * has run, this calls linkWithPopup synchronously and only awaits afterwards.
+ */
+export function linkGoogle(): Promise<LinkResult> {
+  if (!ready) return firebaseAuth().then(linkGoogleNow, error => ({ kind: 'error', message: authMessage(error) }));
+  return linkGoogleNow(ready);
+}
+
+async function linkGoogleNow({ auth, mod }: NonNullable<typeof ready>): Promise<LinkResult> {
   const user = auth.currentUser;
   if (!user) return { kind: 'error', message: 'Conta não carregada. Recarregue a página.' };
   const provider = new mod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
+    // No await may come before this line (see above).
     const result = await mod.linkWithPopup(user, provider);
     return { kind: 'linked', info: infoOf(result.user) };
   } catch (error) {
