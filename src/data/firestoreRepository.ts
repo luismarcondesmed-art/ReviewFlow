@@ -91,7 +91,9 @@ export async function connectFirestore(config: FirebaseOptions): Promise<{ uid: 
       stop();
       const q = mark ? fs.query(col(name), fs.where('serverAt', '>', new fs.Timestamp(mark.s, mark.n))) : col(name);
       let latest = mark;
-      const unsubscribe = fs.onSnapshot(q, snap => {
+      // Metadata changes too: when the cache already matches the server (an empty collection, say), the
+      // server's confirmation changes no document and would otherwise never be reported.
+      const unsubscribe = fs.onSnapshot(q, { includeMetadataChanges: true }, snap => {
         const rows: StoredRow[] = [];
         for (const change of snap.docChanges()) {
           // A document leaving the query was hard-deleted (by an older version of the app).
