@@ -5,7 +5,7 @@ import { useCollection } from '../data/useCollection';
 import { InsetGroup, LargeTitle } from '../ui/apple';
 import { SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { ReviewSheet, shortDay, useReviewSheet } from './RevisarPage';
+import { ReviewSheet, shortDay, useReviewSheet } from '../ReviewSheet';
 
 // Error notebook: every "O que errei" note and error reason, from reviews and from sessions, in one
 // searchable list. The reason totals say whether the problem is content or exam technique.

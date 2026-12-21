@@ -108,6 +108,7 @@ export default defineConfig(({ mode }) => {
           codeSplitting: {
             groups: [
               { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              { name: 'vendor-router', test: /node_modules[\\/](react-router|cookie|set-cookie-parser)[\\/]/ },
               { name: 'vendor-ui', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/ }
             ]
           }

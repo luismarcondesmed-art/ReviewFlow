@@ -10,7 +10,7 @@ import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing, Widget } from '../ui/apple';
 import { Button, formatMinutes, Help, plural, SubjectChip } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { pct } from './RevisarPage';
+import { pct } from '../ReviewSheet';
 import { ExamSheet } from './SimuladosPage';
 
 /* ── Progresso ─────────────────────────────────────────────────────────── */

@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { RepositoryProvider } from './data/RepositoryProvider';
-import { router } from './router';
+import { prefetchPages, router } from './router';
 import { applyAppearance } from './ui/appearance';
 import { listenForInstall } from './ui/install';
 import { ToastProvider } from './ui/toast';
@@ -35,3 +35,5 @@ createRoot(root).render(
     </RepositoryProvider>
   </StrictMode>,
 );
+
+prefetchPages();

@@ -21,7 +21,7 @@ import { InsetGroup, LargeTitle, SwipeRow } from '../ui/apple';
 import { Button, formatMinutes, Help, Priority, Skeleton, SubjectChip, subjectColour, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
-import { ReviewSheet, useReviewSheet } from './RevisarPage';
+import { ReviewSheet, useReviewSheet } from '../ReviewSheet';
 
 const priorityRank = (l: Lesson) => (l.priority ? PRIORITIES.indexOf(l.priority) : PRIORITIES.indexOf('medium'));
 

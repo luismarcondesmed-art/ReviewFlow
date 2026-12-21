@@ -8,7 +8,7 @@ import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle } from '../ui/apple';
 import { Button, Segmented, Sheet, SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { pct, ReviewSheet, shortDay, TopicRow, useReviewSheet } from './RevisarPage';
+import { pct, ReviewSheet, shortDay, TopicRow, useReviewSheet } from '../ReviewSheet';
 
 type Filter = 'all' | 'weak' | 'due';
 const FILTERS = [

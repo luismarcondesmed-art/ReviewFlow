@@ -25,20 +25,25 @@ self.addEventListener('activate', event => {
   })());
 });
 
-// Pages: network first (always the newest version online), the saved shell when offline or when the
-// network hangs ("lie-fi").
-async function page(request) {
+// Pages: the saved shell at once when there is one, so the installed app opens without waiting for the
+// network, and a fresh copy is fetched in the background for the next open (stale-while-revalidate). A
+// deploy reaches the device one open later, or sooner when the new worker installs. Without a saved
+// shell (first visit) the page waits for the network, with a limit for when it hangs ("lie-fi").
+async function page(event) {
   const cache = await caches.open(CACHE);
-  try {
-    const response = await Promise.race([
-      fetch(request),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), NAV_TIMEOUT_MS)),
-    ]);
-    if (response.ok) await cache.put(SHELL, response.clone());
+  const network = fetch(event.request).then(async response => {
+    if (response.ok && !response.redirected) await cache.put(SHELL, response.clone());
     return response;
-  } catch {
-    return (await cache.match(SHELL, { ignoreVary: true })) ?? Response.error();
+  });
+  const saved = await cache.match(SHELL, { ignoreVary: true });
+  if (saved) {
+    event.waitUntil(network.catch(() => undefined));
+    return saved;
   }
+  return Promise.race([
+    network,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), NAV_TIMEOUT_MS)),
+  ]).catch(() => Response.error());
 }
 
 // Hashed build files never change: cache first, and keep anything fetched later (lazy chunks).
@@ -60,7 +65,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (request.mode === 'navigate') {
     // The classic 2.0 app (/classico) is online only; old /nova links are redirected by the server.
-    if (!/^\/(classico|nova)(\/|$)/.test(url.pathname)) event.respondWith(page(request));
+    if (!/^\/(classico|nova)(\/|$)/.test(url.pathname)) event.respondWith(page(event));
     return;
   }
   if (url.pathname.startsWith('/assets/') || PRECACHE.includes(url.pathname)) event.respondWith(file(request));
