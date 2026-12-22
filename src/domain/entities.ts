@@ -55,6 +55,8 @@ export interface Profile extends Entity {
   weeklyMinutes: WeeklyMinutes;
   fsrs: { desiredRetention: number; maximumIntervalDays: number };
   activeScheduleId?: string;
+  /** Some device of this account has reminders on: every device keeps the digest for them up to date. */
+  pushReminders?: boolean;
 }
 
 /** A discipline ("Cálculo I", "Direito Constitucional", "Cardiologia"), shared by schedules, topics and decks. */

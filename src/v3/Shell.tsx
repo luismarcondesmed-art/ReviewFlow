@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { AccountMenu } from './AccountSection';
 import { pace } from './data/plan';
@@ -28,6 +28,21 @@ function StorageStatus() {
       <Icon name="cloudOff" size={14} /> Offline
     </span>
   );
+}
+
+/** Keeps the numbers used by the reminders up to date, once some device of the account has them on. */
+function ReminderSync() {
+  const { repo, mode, uid } = useRepository();
+  const on = useProfile()?.profile.pushReminders ?? false;
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let active = true;
+    // The key is checked here so the module is not even loaded for who does not use reminders.
+    const here = (() => { try { return localStorage.getItem('rf3-reminders')?.includes('"on":true'); } catch { return false; } })();
+    if (on || here) void import('./data/reminderSync').then(m => { if (active) stop = m.startReminderSync({ mode, uid }, repo); }, () => undefined);
+    return () => { active = false; stop?.(); };
+  }, [repo, mode, uid, on]);
+  return null;
 }
 
 function SearchButton() {
@@ -102,6 +117,7 @@ export function Shell() {
   return (
     <NavTitleProvider value={setCompactTitle}>
       <OverlayProvider>
+        <ReminderSync />
         <div className="rf-shell">
           <a href="#conteudo" className="rf-skip">Pular para o conteúdo</a>
           <Sidebar />

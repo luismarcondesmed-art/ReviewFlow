@@ -23,6 +23,12 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
 }
 
+// A notification was tapped with the app already open: go to its page without reloading (pwa/sw.template.js).
+navigator.serviceWorker?.addEventListener('message', event => {
+  const data = event.data as { type?: string; url?: string } | null;
+  if (data?.type === 'rf-open' && data.url?.startsWith('/')) void router.navigate(data.url);
+});
+
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');
 

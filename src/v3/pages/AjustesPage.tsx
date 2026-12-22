@@ -9,8 +9,10 @@ import { useToday } from '../data/useToday';
 import { LargeTitle } from '../ui/apple';
 import { ACCENTS, FONTS, setAppearance, TEXT_SIZES, THEMES, useAppearance } from '../ui/appearance';
 import { formatMinutes, Help, plural, Skeleton } from '../ui/components';
-import { Icon, type IconName } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
+import { RemindersSection, useReminders } from '../RemindersSection';
+import { Row, Section } from './prefs';
 
 // Ajustes, laid out like the iOS Settings app: grouped sections, each row an icon, a name with a short
 // explanation, and its control on the right. Everything saves as soon as it changes.
@@ -48,34 +50,6 @@ const daysUntil = (from: string, to: string) => Math.round((Date.parse(`${to}T12
 const hours = (m: number) => (m === 0 ? 'Folga' : m % 60 === 0 ? `${m / 60} h` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
 
 /* ── Building blocks ───────────────────────────────────────────────────── */
-
-function Section({ id, title, icon, tint, footer, children, trailing }: {
-  id: string; title: string; icon: IconName; tint: string; footer?: ReactNode; children: ReactNode; trailing?: ReactNode;
-}) {
-  return (
-    <section className="rf-pref-section" id={id} aria-labelledby={`${id}-title`}>
-      <div className="rf-pref-head">
-        <span className="rf-pref-tile" style={{ background: tint }} aria-hidden="true"><Icon name={icon} size={16} /></span>
-        <h2 id={`${id}-title`}>{title}</h2>
-        {trailing}
-      </div>
-      <div className="rf-pref-list">{children}</div>
-      {footer && <p className="rf-pref-footer">{footer}</p>}
-    </section>
-  );
-}
-
-function Row({ label, hint, htmlFor, children, wide }: { label: ReactNode; hint?: ReactNode; htmlFor?: string; children: ReactNode; wide?: boolean }) {
-  return (
-    <div className="rf-pref-row" data-wide={wide || undefined}>
-      <div className="rf-pref-text">
-        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span className="rf-pref-label">{label}</span>}
-        {hint && <small>{hint}</small>}
-      </div>
-      <div className="rf-pref-control">{children}</div>
-    </div>
-  );
-}
 
 /** − value +. */
 function Stepper({ name, value, step, min = 0, max, format = String, onChange }: {
@@ -191,6 +165,7 @@ export function AjustesPage() {
   const state = useProfile();
   const today = useToday();
   const toast = useToast();
+  const reminders = useReminders();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -236,7 +211,7 @@ export function AjustesPage() {
       </section>
 
       <nav className="rf-pref-index" aria-label="Seções dos ajustes">
-        {[['objetivo', 'Prova'], ['metas', 'Metas'], ['semana', 'Semana'], ['revisoes', 'Revisões'], ['aparencia', 'Aparência']].map(([id, label]) => (
+        {[['objetivo', 'Prova'], ['metas', 'Metas'], ['semana', 'Semana'], ['revisoes', 'Revisões'], ...(reminders ? [['lembretes', 'Lembretes']] : []), ['aparencia', 'Aparência']].map(([id, label]) => (
           <a key={id} href={`#${id}`}>{label}</a>
         ))}
       </nav>
@@ -283,6 +258,8 @@ export function AjustesPage() {
             onChange={v => saveAndReschedule({ fsrs: { ...profile.fsrs, maximumIntervalDays: Number(v) } })} />
         </Row>
       </Section>
+
+      {reminders && <RemindersSection {...reminders} />}
 
       <Section id="aparencia" title="Aparência" icon="palette" tint="var(--subject-4)"
         trailing={<Link to="/visual" className="rf-pref-link" viewTransition>Comparar estilos</Link>}

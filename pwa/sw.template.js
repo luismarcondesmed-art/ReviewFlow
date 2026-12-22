@@ -70,3 +70,33 @@ self.addEventListener('fetch', event => {
   }
   if (url.pathname.startsWith('/assets/') || PRECACHE.includes(url.pathname)) event.respondWith(file(request));
 });
+
+// Reminders with the app closed (Web Push, sent by api/push). Browsers require every push to show a
+// notification, so an unreadable one still says something.
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data?.json() ?? {}; } catch { /* generic text below */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'ReviewFlow', {
+    body: data.body || 'Veja o que está pendente hoje.',
+    icon: '/icon-192.png',
+    lang: 'pt-BR',
+    // Same tag: a new reminder replaces the one still on screen, and alerts again.
+    tag: data.tag || 'lembrete',
+    renotify: true,
+    data: { url: data.url },
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/hoje', self.location.origin);
+  const path = target.origin === self.location.origin ? target.pathname + target.search + target.hash : '/hoje';
+  event.waitUntil((async () => {
+    const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = pages.find(c => !/^\/classico(\/|$)/.test(new URL(c.url).pathname));
+    if (!open) return self.clients.openWindow(path);
+    // Open already: the app changes page itself, so nothing being typed there is lost to a reload.
+    open.postMessage({ type: 'rf-open', url: path });
+    return open.focus();
+  })());
+});

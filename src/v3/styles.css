@@ -935,6 +935,11 @@ span.rf-meter { display: block; }
 .rf-pref-input:focus { outline: none; border-color: var(--accent); background: var(--surface); text-align: start; }
 .rf-pref-input::placeholder { color: var(--ink-2); }
 .rf-pref-date { inline-size: 11rem; }
+.rf-pref-time { inline-size: auto; cursor: pointer; }
+.rf-pref-note { margin: 0; padding: var(--s3) var(--s4); font-size: var(--text-sm); line-height: 1.45; color: var(--ink-2); }
+.rf-pref-note.rf-error { color: var(--danger); }
+.rf-pref-row + .rf-pref-note { border-top: .5px solid var(--line); }
+.rf-pref-control .rf-switch input:disabled { opacity: .5; cursor: default; }
 
 .rf-pref-stepper { display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 3px; border: 0; border-radius: var(--radius-full); background: var(--surface-2); }
 .rf-pref-stepper button, .rf-pref-day-steps button {

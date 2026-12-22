@@ -1,4 +1,20 @@
 {
+  "functions": {
+    "api/push/send.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "lembretes": {
+      "schedule": "*/30 * * * *",
+      "function": "api/push/send"
+    }
+  },
   "rewrites": [
     {
       "source": "/classico",

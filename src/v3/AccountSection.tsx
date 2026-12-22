@@ -2,6 +2,7 @@ import { promptInstall, useCanInstall } from './ui/install';
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import { type Backup, buildBackup, countRows, parseBackup, planRestore, type RestorePlan } from '../domain/backup';
 import { localDate } from '../domain/dates';
+import { releaseReminders } from './data/reminders';
 import { type AccountInfo, clearPendingSwitch, currentAccount, linkGoogle, peekPendingSwitch, signOutAccount, switchToGoogle } from './data/account';
 import { clearBoot } from '../data/syncedRepository';
 import { readAll, restoreBackup, settle } from './data/backupIO';
@@ -85,7 +86,7 @@ export function AccountMenu({ place }: { place: 'sidebar' | 'navbar' }) {
 type InUse = { credential: Parameters<typeof switchToGoogle>[0]; email?: string };
 
 function AccountActions({ info, onChange }: { info: AccountInfo; onChange: (info: AccountInfo) => void }) {
-  const { repo } = useRepository();
+  const { repo, mode, uid } = useRepository();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [inUse, setInUse] = useState<InUse | undefined>(peekPendingSwitch);
@@ -107,6 +108,8 @@ function AccountActions({ info, onChange }: { info: AccountInfo; onChange: (info
     setBusy(true);
     try {
       const mine = bring ? await readAll(repo) : undefined;
+      // The old account must not keep reminding this device; it is registered again on the next opening.
+      await releaseReminders({ mode, uid }, true);
       await switchToGoogle(inUse.credential);
       if (mine) {
         // The account changed (new uid): open a repository on it and merge this device's data in.
@@ -126,6 +129,7 @@ function AccountActions({ info, onChange }: { info: AccountInfo; onChange: (info
 
   const leave = async () => {
     setBusy(true);
+    await releaseReminders({ mode, uid }, false);
     await signOutAccount();
     clearBoot();
     location.reload();

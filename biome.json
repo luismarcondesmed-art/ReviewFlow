@@ -1,7 +1,7 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"files": {
-		"includes": ["src/domain/**", "src/data/**", "src/v3/**", "e2e/**"]
+		"includes": ["src/domain/**", "src/data/**", "src/v3/**", "api/_lib/**", "api/push/**", "e2e/**"]
 	},
 	"formatter": {
 		"enabled": false

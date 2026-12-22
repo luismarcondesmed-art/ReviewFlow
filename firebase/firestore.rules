@@ -23,6 +23,45 @@ service cloud.firestore {
       allow create, update: if isOwner() && validWrite();
     }
 
+    // Reminders with the app closed (src/domain/reminders.ts). The server reads both collections with a
+    // service account, which these rules do not limit; here each account reaches only its own documents.
+    match /pushDevices/{docId} {
+      function ownId() {
+        return request.auth != null && docId.split('~')[0] == request.auth.uid;
+      }
+      function validDevice() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'deviceId', 'endpoint', 'keys', 'time', 'kinds', 'timezone', 'nextAt', 'updatedAt'])
+          && d.uid == request.auth.uid
+          && d.deviceId is string && d.deviceId.size() <= 64 && docId == d.uid + '~' + d.deviceId
+          && d.endpoint is string && d.endpoint.size() <= 1000 && d.endpoint.matches('https://.*')
+          && d['keys'].keys().hasOnly(['p256dh', 'auth']) && d['keys'].p256dh is string && d['keys'].p256dh.size() <= 200
+          && d['keys'].auth is string && d['keys'].auth.size() <= 100
+          && d.time is string && d.time.matches('[0-2][0-9]:[0-5][0-9]')
+          && d.kinds is list && d.kinds.size() <= 3
+          && d.timezone is string && d.timezone.size() <= 64
+          && d.nextAt is int && d.updatedAt is int;
+      }
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create, update: if ownId() && validDevice();
+      allow delete: if ownId();
+    }
+    match /reminderDigests/{uid} {
+      function isMe() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function validDigest() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'from', 'due', 'cards', 'late', 'streak', 'lastActive', 'updatedAt'])
+          && d.uid == uid
+          && d.from is string && d.from.size() == 10
+          && d.due is list && d.due.size() <= 60 && d.cards is list && d.cards.size() <= 60 && d.late is list && d.late.size() <= 60
+          && d.streak is int && d.lastActive is string && d.lastActive.size() <= 10 && d.updatedAt is int;
+      }
+      allow read, delete: if isMe();
+      allow create, update: if isMe() && validDigest();
+    }
+
     // ReviewFlow 2.0 sync (shared sync key, one document per key). Kept so the current app keeps
     // working until 3.0 replaces it; remove together with the 2.0 sync code.
     match /artifacts/{appId}/public/data/users/{syncKey} {
