@@ -19,6 +19,7 @@ const KINDS: { id: ReminderKind; label: string; hint: string }[] = [
 
 const MESSAGES = {
   denied: 'As notificações estão bloqueadas para este site. Libere nas configurações do navegador e tente de novo.',
+  'unknown-service': 'Este navegador usa um serviço de notificações que o ReviewFlow ainda não atende. Tente no Chrome, Edge, Firefox ou Safari.',
   failed: 'Não foi possível ativar os lembretes. Confira a conexão e tente de novo.',
   update: 'A mudança não foi salva. Confira a conexão e tente de novo.',
 };
@@ -59,7 +60,7 @@ export function RemindersSection({ state, publicKey }: NonNullable<ReturnType<ty
     void run(async () => {
       const r = await result;
       if (r === 'on') toast({ message: 'Lembretes ativados neste aparelho.' });
-      return r === 'denied' ? MESSAGES.denied : r === 'failed' ? MESSAGES.failed : undefined;
+      return r === 'on' || r === 'dismissed' ? undefined : MESSAGES[r];
     });
   };
   const update = (patch: Parameters<typeof updateReminders>[2]) => void run(async () => (await updateReminders(account, publicKey, patch) ? undefined : MESSAGES.update));

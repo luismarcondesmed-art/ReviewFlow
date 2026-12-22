@@ -128,7 +128,8 @@ export function composeNotice(digest: ReminderDigest, kinds: readonly ReminderKi
   return rest.length ? { ...first, body: rest.map(p => p.title).join(' · ') } : first;
 }
 
-const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/];
+// Chrome and most Chromium browsers; Firefox; Edge on Windows; Safari; Helium (it runs its own service).
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/, /^push\.helium\.computer$/];
 
 /** Only the browsers' own push services: the endpoint comes from the client and the server calls it. */
 export function isPushEndpoint(endpoint: unknown): endpoint is string {

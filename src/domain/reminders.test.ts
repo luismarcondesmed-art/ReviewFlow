@@ -64,7 +64,7 @@ describe('composeNotice', () => {
 
 describe('isPushEndpoint', () => {
   it('accepts the browser push services only', () => {
-    for (const ok of ['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-sn1p.notify.windows.com/w/?token=x']) expect(isPushEndpoint(ok)).toBe(true);
-    for (const bad of ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.com/x', 'https://evilpush.apple.com.br/x', 'https://notpush.apple.com/x', 'https://169.254.169.254/', 'https://fcm.googleapis.com:8443/x', '', 3]) expect(isPushEndpoint(bad)).toBe(false);
+    for (const ok of ['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-sn1p.notify.windows.com/w/?token=x', 'https://push.helium.computer/wpush/v2/x']) expect(isPushEndpoint(ok)).toBe(true);
+    for (const bad of ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.com/x', 'https://evilpush.apple.com.br/x', 'https://notpush.apple.com/x', 'https://x.push.helium.computer/x', 'https://169.254.169.254/', 'https://fcm.googleapis.com:8443/x', '', 3]) expect(isPushEndpoint(bad)).toBe(false);
   });
 });

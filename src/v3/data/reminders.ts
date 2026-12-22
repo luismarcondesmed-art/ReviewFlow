@@ -1,7 +1,7 @@
 import { FIREBASE_APP_NAME } from '../../data/firestoreRepository';
 import type { StudyRepository } from '../../data/repository';
 import { defaultProfile, newId, PROFILE_ID } from '../../domain/entities';
-import { DEFAULT_REMINDERS, deviceDocId, nextReminderAt, type PushDevice, type ReminderDigest, type ReminderPrefs } from '../../domain/reminders';
+import { DEFAULT_REMINDERS, deviceDocId, isPushEndpoint, nextReminderAt, type PushDevice, type ReminderDigest, type ReminderPrefs } from '../../domain/reminders';
 import type { RepositoryState } from './RepositoryProvider';
 
 // Reminders on this device: the browser's push subscription, its document in Firestore (which the server
@@ -114,6 +114,9 @@ async function deleteDevice(account: Account, deviceId: string) {
 
 const WEEK_MS = 7 * 86_400_000;
 
+/** The browser subscribed through a push service the server does not send to. */
+class UnknownPushService extends Error {}
+
 /**
  * Makes the server's copy match this device. The signature includes the week, so a document the server
  * dropped by mistake comes back in a few days without a write on every visit.
@@ -122,6 +125,10 @@ async function register(account: Account, publicKey: string, prefs: ReminderPref
   const sub = await subscription(publicKey);
   const { endpoint, keys } = sub.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('subscription without keys');
+  if (!isPushEndpoint(endpoint)) {
+    await sub.unsubscribe();
+    throw new UnknownPushService(new URL(endpoint).hostname);
+  }
   const uid = account.uid ?? 'local';
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = Date.now();
@@ -140,7 +147,7 @@ async function flagProfile(repo: StudyRepository, value: boolean) {
   if ((profile?.pushReminders ?? false) !== value) repo.put('profile', [{ ...(profile ?? defaultProfile(Date.now())), pushReminders: value }]);
 }
 
-export type EnableResult = 'on' | 'denied' | 'dismissed' | 'failed';
+export type EnableResult = 'on' | 'denied' | 'dismissed' | 'unknown-service' | 'failed';
 
 /** Call from a tap: the permission question must be the first thing it does. */
 export async function enableReminders(account: Account, repo: StudyRepository, publicKey: string): Promise<EnableResult> {
@@ -153,7 +160,7 @@ export async function enableReminders(account: Account, repo: StudyRepository, p
     return 'on';
   } catch (error) {
     console.error('[reviewflow3] enable reminders failed', error);
-    return 'failed';
+    return error instanceof UnknownPushService ? 'unknown-service' : 'failed';
   }
 }
 
