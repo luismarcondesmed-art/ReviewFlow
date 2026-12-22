@@ -22,8 +22,9 @@ function vercel(command, input) {
 function findAccountFile(path) {
   if (!path) fail('informe o arquivo JSON da conta de serviço ou a pasta onde ele está.');
   if (!statSync(path).isDirectory()) return path;
+  // The Firebase console names it <project>-firebase-adminsdk-*.json; Google Cloud, <project>-<key id>.json.
   const files = readdirSync(path)
-    .filter((name) => name.startsWith(`${FIREBASE_PROJECT}-firebase-adminsdk-`) && name.endsWith('.json'))
+    .filter((name) => name.startsWith(`${FIREBASE_PROJECT}-`) && name.endsWith('.json'))
     .map((name) => join(path, name))
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   return files[0] ?? fail('nenhum JSON da conta de serviço nessa pasta.');
