@@ -1,5 +1,4 @@
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { type DocumentSnapshot, type Firestore, initializeFirestore, type Timestamp } from 'firebase-admin/firestore';
 import { deviceDocId, type PushDevice, type ReminderDigest } from '../../src/domain/reminders.js';
 import type { PushConfig } from './config.js';
@@ -10,11 +9,6 @@ const app = (config: PushConfig) => getApps()[0] ?? initializeApp({ credential: 
 let db: Firestore | undefined;
 // REST instead of gRPC: a faster start for a function that runs for a second twice an hour.
 const firestore = (config: PushConfig) => { db ??= initializeFirestore(app(config), { preferRest: true }); return db; };
-
-/** The account behind a Firebase ID token, or undefined when it is not valid. */
-export async function uidFromToken(config: PushConfig, token: string): Promise<string | undefined> {
-  try { return (await getAuth(app(config)).verifyIdToken(token)).uid; } catch { return undefined; }
-}
 
 const toRow = (doc: DocumentSnapshot): StoredDevice => ({ id: doc.id, device: doc.data() as PushDevice, version: doc.updateTime });
 /** gRPC codes: the document changed (9) or is gone (5). */

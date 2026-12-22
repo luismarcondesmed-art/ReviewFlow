@@ -1,6 +1,7 @@
 import { isPushEndpoint } from '../../src/domain/reminders.js';
 import { pushConfig } from '../_lib/config.js';
-import { claimTest, removeDevice, uidFromToken } from '../_lib/firebase.js';
+import { claimTest, removeDevice } from '../_lib/firebase.js';
+import { uidFromToken } from '../_lib/idToken.js';
 import { sendPush } from '../_lib/webpush.js';
 
 const reply = (status: number, code: string) => Response.json({ code }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
   const config = pushConfig();
   if (!config) return reply(503, 'not-configured');
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  const uid = token && await uidFromToken(config, token);
+  const uid = token && await uidFromToken(config.serviceAccount.projectId, token);
   if (!uid) return reply(401, 'unauthorized');
   const body = await request.json().catch(() => null) as { deviceId?: unknown } | null;
   const deviceId = body?.deviceId;
