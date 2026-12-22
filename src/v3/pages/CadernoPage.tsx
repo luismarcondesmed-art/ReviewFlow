@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import type { ErrorCounts, ErrorReason } from '../../domain/entities';
+import { Link } from 'react-router';
+import type { ErrorReason } from '../../domain/entities';
 import { ERROR_REASONS, errorTotals } from '../data/plan';
+import { notebookEntries } from '../data/notebook';
 import { useCollection } from '../data/useCollection';
+import { useParam } from '../data/useParam';
+import { useOverlays } from '../overlayContext';
 import { InsetGroup, LargeTitle } from '../ui/apple';
 import { SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { ReviewSheet, shortDay, useReviewSheet } from '../ReviewSheet';
+import { shortDay } from '../ReviewSheet';
 
-// Error notebook: every "O que errei" note and error reason, from reviews and from sessions, in one
+// Error notebook: every "O que errei" note and error reason, from reviews, sessions and mock exams, in one
 // searchable list. The reason totals say whether the problem is content or exam technique.
-
-interface Entry { id: string; at: number; date: string; notes?: string; errors?: ErrorCounts; score?: { correct: number; total: number }; topicId?: string; subjectId?: string }
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const reasonLabel = new Map(ERROR_REASONS.map(r => [r.id, r.label]));
@@ -20,34 +22,32 @@ export function CadernoPage() {
   const sessions = useCollection('sessions');
   const topics = useCollection('topics');
   const subjects = useCollection('subjects');
-  const sheet = useReviewSheet();
+  const exams = useCollection('exams');
+  const { openTopic, openCard } = useOverlays();
   const [query, setQuery] = useState('');
-  const [subjectId, setSubjectId] = useState('');
+  const [subjectId, setSubjectId] = useParam('materia');
   const [reason, setReason] = useState<ErrorReason | ''>('');
 
   const topicById = new Map(topics?.map(t => [t.id, t]));
   const subjectById = new Map(subjects?.map(s => [s.id, s]));
-  const entries: Entry[] = [
-    ...(reviews ?? []).filter(r => r.targetKind === 'topic' && (r.notes || r.errors))
-      .map(r => ({ id: r.id, at: r.at, date: r.date, notes: r.notes, errors: r.errors, score: r.questions, topicId: r.targetId, subjectId: topicById.get(r.targetId)?.subjectId })),
-    ...(sessions ?? []).filter(s => !s.reviewId && (s.notes || s.errors))
-      .map(s => ({ id: s.id, at: s.createdAt, date: s.date, notes: s.notes, errors: s.errors, score: s.questions, topicId: s.topicId, subjectId: s.subjectId ?? (s.topicId ? topicById.get(s.topicId)?.subjectId : undefined) })),
-  ].sort((a, b) => b.at - a.at);
+  const entries = notebookEntries({ reviews: reviews ?? [], sessions: sessions ?? [], topics: topics ?? [], exams: exams ?? [] });
 
   const totals = errorTotals(entries);
   const allErrors = totals.reduce((sum, r) => sum + r.count, 0);
   const q = fold(query.trim());
   const shown = entries.filter(e => {
-    if (subjectId && e.subjectId !== subjectId) return false;
+    if (subjectId && !e.subjectIds.includes(subjectId)) return false;
     if (reason && !(e.errors?.[reason])) return false;
     if (!q) return true;
-    const title = e.topicId ? topicById.get(e.topicId)?.title ?? '' : '';
+    const title = e.examTitle ?? (e.topicId ? topicById.get(e.topicId)?.title ?? '' : '');
     return fold(`${title} ${e.notes ?? ''}`).includes(q);
   });
-  const usedSubjects = [...new Set(entries.map(e => e.subjectId).filter(Boolean))] as string[];
+  // The subject in the address stays an option even without notes, so the filter always shows what it does.
+  const usedSubjects = [...new Set([...(subjectId ? [subjectId] : []), ...entries.flatMap(e => e.subjectIds)])];
 
   return (
     <div className="rf-page">
+      <Link to="/revisar" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Revisões</Link>
       <LargeTitle title="Caderno de erros" eyebrow={`${plural(entries.length, 'anotação', 'anotações')} · ${plural(allErrors, 'erro classificado', 'erros classificados')}`} />
 
       <section className="rf-card" aria-labelledby="motivos-title">
@@ -88,28 +88,34 @@ export function CadernoPage() {
           : shown.length === 0 ? <li className="rf-cell rf-cell-empty">{entries.length ? 'Nada com esse filtro.' : 'Nenhuma anotação ainda. Use o campo “Caderno de erros” ao registrar questões.'}</li>
           : shown.map(e => {
             const topic = e.topicId ? topicById.get(e.topicId) : undefined;
-            const subject = e.subjectId ? subjectById.get(e.subjectId) : undefined;
+            const subject = subjectById.get(e.subjectIds[0] ?? '');
+            const title = e.examTitle ?? topic?.title ?? subject?.name ?? 'Questões avulsas';
             const reasons = Object.entries(e.errors ?? {}).filter(([, n]) => (n ?? 0) > 0).map(([k, n]) => `${reasonLabel.get(k as ErrorReason)} ${n}`);
             const body = (
               <span className="rf-cell-stack">
-                <span className="rf-cell-title">{topic?.title ?? subject?.name ?? 'Questões avulsas'}</span>
+                <span className="rf-cell-title">{title}</span>
                 {e.notes && <span className="rf-note-text">{e.notes}</span>}
                 <span className="rf-cell-meta">
-                  {e.subjectId && <SubjectChip id={e.subjectId} name={subject?.name ?? e.subjectId} colour={subject?.color} />}
+                  {e.subjectIds.map(id => <SubjectChip key={id} id={id} name={subjectById.get(id)?.name ?? id} colour={subjectById.get(id)?.color} />)}
                   <span className="rf-cell-date">{shortDay(e.date)}{e.score ? ` · ${e.score.correct}/${e.score.total}` : ''}{reasons.length ? ` · ${reasons.join(', ')}` : ''}</span>
                 </span>
               </span>
             );
             return (
-              <li key={e.id}>
-                {topic ? <button type="button" className="rf-cell rf-cell-button" onClick={() => sheet.open(topic)}>{body}<Icon name="chevronRight" size={16} /></button>
-                  : <div className="rf-cell">{body}</div>}
+              <li key={e.id} className="rf-cell">
+                {topic ? <button type="button" className="rf-cell-main" onClick={() => openTopic(topic.id)}>{body}</button>
+                  : e.examTitle ? <Link to="/simulados" className="rf-cell-main rf-plain-link" viewTransition>{body}</Link>
+                  : body}
+                {e.notes && (
+                  <button type="button" className="rf-icon-btn" aria-label={`Criar flashcard de ${title}`} title="Criar flashcard" onClick={() => openCard({ topicId: topic?.id, subjectId: e.subjectIds[0], back: e.notes })}>
+                    <Icon name="cards" size={16} />
+                  </button>
+                )}
               </li>
             );
           })}
       </InsetGroup>
 
-      <ReviewSheet key={sheet.topic?.id ?? 'none'} topic={sheet.topic} onClose={sheet.close} />
     </div>
   );
 }

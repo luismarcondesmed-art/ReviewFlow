@@ -90,6 +90,16 @@ export function useStudyActions() {
       return fresh.length;
     },
 
+    /** An edited lesson that already became a topic: the topic follows its title, subject, importance, link and notes. */
+    async syncTopic(lesson: Lesson) {
+      const topic = await repo.get('topics', topicIdFor(lesson.id));
+      if (!topic) return;
+      const { priority, notes, link, ...rest } = topic;
+      const next = { ...rest, ...topicFromLesson(lesson) };
+      if (next.title === topic.title && next.subjectId === topic.subjectId && next.priority === priority && next.notes === notes && next.link === link) return;
+      await save(next, await repo.list('reviews', { field: 'targetId', equals: topic.id }));
+    },
+
     /** When a lesson is reopened, drop its topic only if it was never reviewed. */
     async dropIfUnreviewed(lesson: Lesson) {
       const id = topicIdFor(lesson.id);

@@ -80,18 +80,6 @@ export function reviewForecast(topics: Topic[], today: LocalDate, days = 14) {
   return out;
 }
 
-/** The longest run of consecutive active days. */
-export function bestStreak(days: Set<LocalDate>) {
-  let best = 0;
-  for (const day of days) {
-    if (days.has(addDays(day, -1))) continue;
-    let run = 1;
-    while (days.has(addDays(day, run))) run += 1;
-    best = Math.max(best, run);
-  }
-  return best;
-}
-
 export type NowItem =
   | { kind: 'review'; topic: Topic; minutes: number; questions: number; late: number }
   | { kind: 'lesson'; lesson: Lesson; minutes: number }

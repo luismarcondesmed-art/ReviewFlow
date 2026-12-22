@@ -1,10 +1,10 @@
 import { type FormEvent, useState } from 'react';
-import type { ErrorCounts, ErrorReason, ReviewRating } from '../domain/entities';
+import type { ErrorCounts, ReviewRating } from '../domain/entities';
 import { RATING_LABELS, ratingFromQuestions } from './data/memory';
-import { ERROR_REASONS } from './data/plan';
 import { useStudyActions } from './data/study';
 import { useCollection } from './data/useCollection';
 import { useLessonActions } from './data/useLessonActions';
+import { ErrorReasons } from './ErrorReasons';
 import { Button, Segmented, Sheet, Switch } from './ui/components';
 import { useToast } from './ui/toast';
 
@@ -43,7 +43,9 @@ function LogForm({ prefill, onClose }: { prefill: LogPrefill; onClose: () => voi
   const [errors, setErrors] = useState<ErrorCounts>({});
   const [notes, setNotes] = useState('');
 
-  const topic = topics.find(t => t.title.toLowerCase() === topicText.trim().toLowerCase());
+  // Two plans can have lessons with the same title: the topic the form was opened for wins.
+  const typed = topicText.trim().toLowerCase();
+  const topic = initial?.title.trim().toLowerCase() === typed ? initial : topics.find(t => t.title.trim().toLowerCase() === typed);
   const isNewTopic = topicText.trim() !== '' && !topic;
   const subjectName = new Map(subjects.map(s => [s.id, s.name]));
   const c = Number(correct);
@@ -53,7 +55,6 @@ function LogForm({ prefill, onClose }: { prefill: LogPrefill; onClose: () => voi
   const auto = withQuestions && t > 0 && !invalid ? ratingFromQuestions(c, t) : undefined;
   const rating = manual ? (Number(manual) as ReviewRating) : auto;
   const wrong = withQuestions && t > 0 && !invalid ? t - c : 0;
-  const reasonsUsed = Object.values(errors).reduce((a, b) => a + (b ?? 0), 0);
   const lastNotes = topic ? [...reviews].filter(r => r.targetId === topic.id && r.notes).sort((a, b) => b.at - a.at)[0]?.notes : undefined;
   const makesReview = Boolean(topic) && kind !== 'theory' && (t > 0 || kind === 'review');
   const newWithQuestions = isNewTopic && withQuestions && t > 0;
@@ -140,20 +141,7 @@ function LogForm({ prefill, onClose }: { prefill: LogPrefill; onClose: () => voi
         </div>
       )}
 
-      {wrong > 0 && (
-        <fieldset className="rf-reasons">
-          <legend>Por que errei? <span className="rf-muted rf-num">({reasonsUsed} de {wrong})</span></legend>
-          <div>
-            {ERROR_REASONS.map(r => (
-              <label key={r.id} className="rf-reason" data-on={(errors[r.id] ?? 0) > 0} title={r.hint}>
-                <span>{r.label}</span>
-                <input type="number" min={0} max={wrong} inputMode="numeric" value={errors[r.id] ?? ''} aria-label={`Erros: ${r.label}`}
-                  onChange={e => setErrors(prev => ({ ...prev, [r.id as ErrorReason]: Math.min(wrong, Number(digits(e.target.value)) || 0) }))} />
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
+      <ErrorReasons wrong={wrong} value={errors} onChange={setErrors} />
 
       {withQuestions && (
         <div className="rf-field">

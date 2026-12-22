@@ -9,6 +9,7 @@ import { InsetGroup, LargeTitle, ProgressRing, SwipeRow, Widget } from '../ui/ap
 import { Button, Help, Sheet, SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
+import { subjectPath } from '../SubjectLink';
 
 const longDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 const shortDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '');
@@ -69,7 +70,7 @@ export function ExamSheet({ open, onClose }: { open: boolean; onClose: () => voi
             </div>
           </fieldset>
         )}
-        <div className="rf-field"><label htmlFor="exam-notes">Anotações</label><textarea id="exam-notes" rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="O que errou, o que revisar" /></div>
+        <div className="rf-field"><label htmlFor="exam-notes">Anotações</label><textarea id="exam-notes" rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="O que errou, o que revisar. Vai para o caderno de erros." /></div>
         <Button type="submit" variant="primary" icon="check" disabled={!valid}>Salvar</Button>
       </form>
     </Sheet>
@@ -146,11 +147,14 @@ export function SimuladosPage() {
       </div>
 
       {hardest.length > 0 && (
-        <InsetGroup id="dificuldade-title" title="Onde focar" footer="Matérias marcadas com mais dificuldade nos simulados.">
+        <InsetGroup id="dificuldade-title" title="Onde focar" footer="Matérias marcadas com mais dificuldade. As dos últimos 3 simulados sobem na lista “Onde focar” das revisões.">
           {hardest.map(([id, n]) => (
-            <li key={id} className="rf-cell">
+            <li key={id}>
+              <Link to={subjectPath(id)} className="rf-cell rf-cell-button" viewTransition>
               <span className="rf-cell-stack"><SubjectChip id={id} name={subjectName.get(id)?.name ?? id} colour={subjectName.get(id)?.color} /></span>
               <span className="rf-cell-value rf-num">{n}×</span>
+              <Icon name="chevronRight" size={16} />
+              </Link>
             </li>
           ))}
         </InsetGroup>

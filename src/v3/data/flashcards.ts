@@ -17,16 +17,17 @@ export function useFlashcardActions() {
   const profile = useProfile()?.profile ?? defaultProfile(0);
 
   return {
-    createDeck(title: string, subjectId?: string) {
+    createDeck(title: string, subjectId?: string, topicId?: string) {
       const at = now();
-      const deck: Deck = { id: newId(), createdAt: at, updatedAt: at, title: title.trim(), ...(subjectId ? { subjectId } : {}) };
+      const deck: Deck = { id: newId(), createdAt: at, updatedAt: at, title: title.trim(), ...(subjectId ? { subjectId } : {}), ...(topicId ? { topicId } : {}) };
       repo.put('decks', [deck]);
       return deck.id;
     },
 
-    updateDeck(deck: Deck, patch: Partial<Pick<Deck, 'title' | 'description' | 'subjectId'>>) {
+    updateDeck(deck: Deck, patch: Partial<Pick<Deck, 'title' | 'description' | 'subjectId' | 'topicId'>>) {
       const next = { ...deck, ...patch };
       if (!next.subjectId) delete next.subjectId;
+      if (!next.topicId) delete next.topicId;
       if (!next.description) delete next.description;
       repo.put('decks', [next]);
     },
@@ -49,7 +50,7 @@ export function useFlashcardActions() {
       const at = now();
       const cards: Card[] = drafts.map((d, i) => ({ id: newId(), createdAt: at + i, updatedAt: at + i, deckId, front: d.front.trim(), back: d.back.trim() }));
       if (cards.length) repo.put('cards', cards);
-      return cards.length;
+      return cards;
     },
 
     updateCard(card: Card, draft: CardDraft) {

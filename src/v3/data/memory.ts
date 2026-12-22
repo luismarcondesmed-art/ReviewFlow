@@ -2,7 +2,7 @@ import { dateChrono, defineScheduler, Rating } from 'ts-fsrs';
 import { schedulerDesiredRetentionMiddleware, schedulerMaximumIntervalMiddleware } from 'ts-fsrs/middlewares';
 import { FSRS7_DEFAULT_WEIGHTS, FSRS7Model } from 'ts-fsrs/models/fsrs-7';
 import { addDays, localDate } from '../../domain/dates';
-import type { LocalDate, MemoryState, Profile, Review, ReviewRating, Topic } from '../../domain/entities';
+import type { LocalDate, MemoryState, Profile, Review, ReviewRating, StudySession, Topic } from '../../domain/entities';
 import type { SchedulePriority } from '../../domain/schedule/format';
 
 // Question-based spaced repetition: accuracy on a block of questions becomes an FSRS-7 grade, and the
@@ -102,9 +102,13 @@ export const daysLate = (memory: MemoryState | undefined, today: LocalDate) =>
 
 export interface Score { correct: number; total: number }
 export const accuracy = (s: Score) => (s.total > 0 ? s.correct / s.total : undefined);
-const add = (s: Score, r: Review) => ({ correct: s.correct + (r.questions?.correct ?? 0), total: s.total + (r.questions?.total ?? 0) });
+const add = (s: Score, r: Pick<Review, 'questions'>) => ({ correct: s.correct + (r.questions?.correct ?? 0), total: s.total + (r.questions?.total ?? 0) });
 
-export function questionStats(topics: Topic[], reviews: Review[], since?: LocalDate) {
+/**
+ * Right and wrong answers in all, by topic and by subject. `sessions` adds the questions logged with only
+ * a subject (no topic, so no review): without them the subject's accuracy would ignore part of the study.
+ */
+export function questionStats(topics: Topic[], reviews: Review[], sessions: StudySession[] = [], since?: LocalDate) {
   const topicById = new Map(topics.map(t => [t.id, t]));
   const byTopic = new Map<string, Score>();
   const bySubject = new Map<string, Score>();
@@ -116,6 +120,14 @@ export function questionStats(topics: Topic[], reviews: Review[], since?: LocalD
     all = add(all, r);
     byTopic.set(topic.id, add(byTopic.get(topic.id) ?? { correct: 0, total: 0 }, r));
     bySubject.set(topic.subjectId, add(bySubject.get(topic.subjectId) ?? { correct: 0, total: 0 }, r));
+  }
+  for (const s of sessions) {
+    if (!s.questions || s.reviewId || (since && s.date < since)) continue;
+    all = add(all, s);
+    const topic = s.topicId ? topicById.get(s.topicId) : undefined;
+    if (topic) byTopic.set(topic.id, add(byTopic.get(topic.id) ?? { correct: 0, total: 0 }, s));
+    const subjectId = topic?.subjectId ?? s.subjectId;
+    if (subjectId) bySubject.set(subjectId, add(bySubject.get(subjectId) ?? { correct: 0, total: 0 }, s));
   }
   return { all, byTopic, bySubject };
 }
@@ -129,9 +141,10 @@ export interface FocusItem { topic: Topic; score: number; reasons: string[] }
 /**
  * Ranks topics by how much a review would pay off now: recent error rate, forgetting risk and lateness,
  * weighted by importance. Topics never reviewed with questions count only by forgetting risk.
+ * `hard` are the subjects marked as hard in recent mock exams (hardSubjects): they come first among equals.
  */
-export function focusList(topics: Topic[], reviews: Review[], today: LocalDate, limit = 5): FocusItem[] {
-  const recent = questionStats(topics, reviews, addDays(today, -60)).byTopic;
+export function focusList(topics: Topic[], reviews: Review[], today: LocalDate, limit = 5, hard?: ReadonlySet<string>): FocusItem[] {
+  const recent = questionStats(topics, reviews, [], addDays(today, -60)).byTopic;
   const items: FocusItem[] = [];
   for (const topic of topics) {
     if (!topic.memory) continue;
@@ -147,7 +160,9 @@ export function focusList(topics: Topic[], reviews: Review[], today: LocalDate, 
     if (topic.memory.lapses >= 2) reasons.push(`esquecida ${topic.memory.lapses} vezes`);
     // Importance only weighs topics that already show a problem; it is never a reason on its own.
     if (reasons.length === 0) continue;
-    const weight = PRIORITY_WEIGHT[topic.priority ?? 'medium'];
+    const inExam = hard?.has(topic.subjectId) ?? false;
+    if (inExam) reasons.push('difícil nos simulados');
+    const weight = PRIORITY_WEIGHT[topic.priority ?? 'medium'] * (inExam ? 1.2 : 1);
     if (topic.priority === 'essential' || topic.priority === 'high') reasons.push('alta importância');
     const value = weight * (errorRate * 0.55 + (1 - r) * 0.3 + Math.min(late, 14) / 14 * 0.15);
     items.push({ topic, score: value, reasons });

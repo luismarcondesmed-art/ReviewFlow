@@ -59,6 +59,13 @@ describe('question-based FSRS-7', () => {
     const focus = focusList([weak, strong], reviews, '2026-12-10');
     expect(focus[0].topic.id).toBe('weak');
     expect(focus[0].reasons).toContain('acerto de 30%');
+    // Questions logged with only a subject count for that subject; ones that became a review do not count twice.
+    const session = { id: 's', createdAt: 0, updatedAt: 0, date: '2026-12-06', kind: 'questions' as const, minutes: 0, subjectId: 'port', questions: { correct: 5, total: 10 } };
+    const withSessions = questionStats([weak, strong], reviews, [session, { ...session, id: 's2', reviewId: 'r' }]);
+    expect(withSessions.bySubject.get('port')).toEqual({ correct: 8, total: 20 });
+    expect(withSessions.all).toEqual({ correct: 18, total: 30 });
+    // Hard subjects of the mock exams are named as a reason.
+    expect(focusList([weak, strong], reviews, '2026-12-10', 5, new Set(['port']))[0].reasons).toContain('difícil nos simulados');
     // A topic with no problem is not listed just for being important.
     const fresh = topic('fresh', 'port', { priority: 'essential' });
     fresh.memory = replayMemory([review('fresh', '2026-12-10', 3)], fsrs);

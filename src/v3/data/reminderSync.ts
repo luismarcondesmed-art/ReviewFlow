@@ -1,18 +1,18 @@
 import type { StudyRepository } from '../../data/repository';
 import { localDate } from '../../domain/dates';
-import type { Card, Lesson, Review, StudySession, Topic } from '../../domain/entities';
+import type { Card, Exam, Lesson, Review, StudySession, Topic } from '../../domain/entities';
 import { buildDigest } from './reminderDigest';
 import { type Account, refreshReminders, saveDigest } from './reminders';
 
 // Keeps the account's reminder digest in step with what is studied on this device. Loaded only when some
 // device of the account has reminders on.
 
-const COLLECTIONS = ['topics', 'cards', 'lessons', 'sessions', 'reviews'] as const;
+const COLLECTIONS = ['topics', 'cards', 'lessons', 'sessions', 'reviews', 'exams'] as const;
 const SETTLE_MS = 2000;
 const LAST_KEY = 'rf3-reminder-digest';
 
 export function startReminderSync(account: Account, repo: StudyRepository): () => void {
-  const data: { topics: Topic[]; cards: Card[]; lessons: Lesson[]; sessions: StudySession[]; reviews: Review[] } = { topics: [], cards: [], lessons: [], sessions: [], reviews: [] };
+  const data: { topics: Topic[]; cards: Card[]; lessons: Lesson[]; sessions: StudySession[]; reviews: Review[]; exams: Exam[] } = { topics: [], cards: [], lessons: [], sessions: [], reviews: [], exams: [] };
   const stops: (() => void)[] = [];
   let stopped = false;
   let dirty = false;

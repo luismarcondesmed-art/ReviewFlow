@@ -9,6 +9,8 @@ import { RATING_LABELS } from '../data/memory';
 import { useStudyActions } from '../data/study';
 import { useCollection } from '../data/useCollection';
 import { useToday } from '../data/useToday';
+import { useOverlays } from '../overlayContext';
+import { SubjectLink } from '../SubjectLink';
 import { InsetGroup, LargeTitle } from '../ui/apple';
 import { Button, EmptyState, Skeleton, SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
@@ -56,6 +58,7 @@ export function FlashcardsPage() {
 
   return (
     <div className="rf-page">
+      <Link to="/revisar" className="rf-back" viewTransition><Icon name="chevronLeft" size={18} /> Revisões</Link>
       <LargeTitle
         title="Flashcards"
         eyebrow={cards ? `${plural(all.today, 'cartão', 'cartões')} para hoje · ${plural(all.total, 'cartão', 'cartões')}` : undefined}
@@ -138,6 +141,8 @@ export function DeckPage() {
   const today = useToday();
   const actions = useFlashcardActions();
   const toast = useToast();
+  const topics = useCollection('topics') ?? [];
+  const { openTopic } = useOverlays();
   const navigate = useNavigate();
   const [mode, setMode] = useState<'add' | 'import' | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -150,11 +155,13 @@ export function DeckPage() {
     return <div className="rf-page"><EmptyState icon="cards" title="Baralho não encontrado" action={<Link to="/flashcards" className="rf-btn rf-btn-secondary">Ver baralhos</Link>} /></div>;
   }
 
+  const subject = subjects.find(s => s.id === deck.subjectId);
+  const topic = topics.find(t => t.id === deck.topicId);
   const c = deckCounts(cards, today);
   const parsed = parseCards(paste);
   const sorted = [...cards].sort((a, b) => a.createdAt - b.createdAt);
   const importCards = () => {
-    const n = actions.addCards(deck.id, parsed.cards);
+    const n = actions.addCards(deck.id, parsed.cards).length;
     setPaste('');
     setMode(null);
     toast({ message: `${plural(n, 'cartão importado', 'cartões importados')}${parsed.skipped ? `, ${plural(parsed.skipped, 'linha ignorada', 'linhas ignoradas')}` : ''}.` });
@@ -168,7 +175,14 @@ export function DeckPage() {
         title={deck.title}
         eyebrow={`${plural(c.total, 'cartão', 'cartões')} · ${c.due} para revisar · ${c.fresh} novos`}
         trailing={c.today > 0 ? <Link to={`/flashcards/${deck.id}/estudar`} className="rf-btn rf-btn-primary" viewTransition>Estudar {c.today}</Link> : undefined}
-      />
+      >
+        {(subject || topic) && (
+          <div className="rf-deck-links">
+            {subject && <SubjectLink id={subject.id} name={subject.name} colour={subject.color} />}
+            {topic && <button type="button" className="rf-link-button" onClick={() => openTopic(topic.id)}>Tema: {topic.title}</button>}
+          </div>
+        )}
+      </LargeTitle>
 
       <div className="rf-deck-toolbar" role="toolbar" aria-label="Ações do baralho">
         <Button icon="plus" variant={mode === 'add' ? 'primary' : 'secondary'} aria-pressed={mode === 'add'} onClick={() => setMode(mode === 'add' ? null : 'add')}>Adicionar cartão</Button>
@@ -183,6 +197,10 @@ export function DeckPage() {
           <select className="rf-input" aria-label="Matéria do baralho" value={deck.subjectId ?? ''} onChange={e => actions.updateDeck(deck, { subjectId: e.target.value || undefined })}>
             <option value="">Sem matéria</option>
             {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <select className="rf-input" aria-label="Tema do baralho" value={topic?.id ?? ''} onChange={e => actions.updateDeck(deck, { topicId: e.target.value || undefined })}>
+            <option value="">Sem tema</option>
+            {topics.filter(t => !deck.subjectId || t.subjectId === deck.subjectId || t.id === deck.topicId).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')).map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
           </select>
           <Button variant="danger" icon="trash" onClick={() => { void actions.deleteDeck(deck); navigate('/flashcards', { viewTransition: true }); }}>Excluir baralho</Button>
         </section>

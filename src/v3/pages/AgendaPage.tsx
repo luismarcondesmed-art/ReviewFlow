@@ -1,20 +1,23 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { addDays } from '../../domain/dates';
 import type { Lesson, Subject } from '../../domain/entities';
-import { agendaMonth, loadLevel, REVIEW_MINUTES } from '../data/stats';
+import { questionsByDay } from '../data/plan';
+import { agendaMonth, examScore, loadLevel, minutesOn, REVIEW_MINUTES } from '../data/stats';
 import { useCollection } from '../data/useCollection';
 import { useProfile } from '../data/useProfile';
 import { useRepository } from '../data/RepositoryProvider';
 import { useToday } from '../data/useToday';
-import { LargeTitle } from '../ui/apple';
+import { TasksCard } from '../TasksCard';
+import { TopicRow } from '../ReviewSheet';
+import { InsetGroup, LargeTitle } from '../ui/apple';
 import { formatMinutes, Help, Skeleton, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/toast';
 import { LessonRow } from './HojePage';
 
 // Agenda: a month of lessons and expected reviews per day, coloured by load against the time
-// available that weekday (Ajustes). Pick a day to see what is on it and move lessons around.
+// available that weekday (Ajustes). Pick a day to see its lessons, reviews, tasks and mock exams, and
+// what was studied. The day is in the address (?dia=), so other screens can open the agenda on it.
 
 const WEEKDAYS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 const LEVEL_LABEL = { off: 'Livre', light: 'Folgado', full: 'Cheio', over: 'Acima do tempo' } as const;
@@ -55,10 +58,14 @@ export function AgendaPage() {
   const topics = useCollection('topics');
   const subjects = useCollection('subjects');
   const profile = useProfile()?.profile;
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [selected, setSelected] = useState(today);
-  // Picking a day outside the month on screen (padding days, "Próximo dia") follows it to its month.
-  const pick = (date: string) => { setSelected(date); setMonth(date.slice(0, 7)); };
+  const sessions = useCollection('sessions') ?? [];
+  const reviews = useCollection('reviews') ?? [];
+  const exams = useCollection('exams') ?? [];
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('dia') ?? '';
+  const selected = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(asked) ? asked : today;
+  const month = selected.slice(0, 7);
+  const pick = (date: string) => setParams(date === today ? {} : { dia: date }, { replace: true, preventScrollReset: true });
 
   if (!lessons || !topics) return <div className="rf-page"><Skeleton lines={6} /></div>;
 
@@ -69,10 +76,20 @@ export function AgendaPage() {
   const inMonth = days.filter(d => d.date.startsWith(month));
   const overloaded = inMonth.filter(d => d.date >= today && loadLevel(d) === 'over').length;
 
+  const examDate = profile?.examDate;
+  // Overdue reviews wait on today, as in the grid.
+  const dueThen = topics.filter(t => t.memory && (selected === today ? t.memory.dueAt <= today : selected > today && t.memory.dueAt === selected))
+    .sort((a, b) => (a.memory?.dueAt ?? '').localeCompare(b.memory?.dueAt ?? ''));
+  const examsThen = exams.filter(e => e.date === selected);
+  const studied = selected > today ? [] : [
+    [minutesOn(selected, { lessons, sessions }), (n: number) => formatMinutes(n)] as const,
+    [questionsByDay(reviews, sessions).get(selected)?.total ?? 0, (n: number) => plural(n, 'questão', 'questões')] as const,
+    [reviews.filter(r => r.date === selected && r.targetKind === 'topic' && !r.id.endsWith('~0')).length, (n: number) => plural(n, 'revisão', 'revisões')] as const,
+  ].filter(([n]) => n > 0).map(([n, text]) => text(n));
+
   const go = (by: number) => {
     const next = shiftMonth(month, by);
-    setMonth(next);
-    setSelected(next === today.slice(0, 7) ? today : `${next}-01`);
+    pick(next === today.slice(0, 7) ? today : `${next}-01`);
   };
 
   return (
@@ -85,7 +102,7 @@ export function AgendaPage() {
           <button type="button" className="rf-icon-button" aria-label="Mês anterior" onClick={() => go(-1)}><Icon name="chevronLeft" size={18} /></button>
           <h2 id="agenda-month" className="rf-card-title rf-agenda-title">{monthLabel(month)}</h2>
           <button type="button" className="rf-icon-button" aria-label="Próximo mês" onClick={() => go(1)}><Icon name="chevronRight" size={18} /></button>
-          {month !== today.slice(0, 7) && <button type="button" className="rf-link-button" onClick={() => { setMonth(today.slice(0, 7)); setSelected(today); }}>Hoje</button>}
+          {month !== today.slice(0, 7) && <button type="button" className="rf-link-button" onClick={() => pick(today)}>Hoje</button>}
           <Help title="a agenda">
             <p>Cada dia soma o tempo das aulas pendentes e {REVIEW_MINUTES} min por revisão prevista pelo FSRS-7, e compara com o tempo que você reservou para aquele dia da semana em Ajustes.</p>
             <p>Revisões atrasadas contam no dia de hoje.</p>
@@ -100,15 +117,17 @@ export function AgendaPage() {
               {days.slice(w * 7, w * 7 + 7).map(d => {
                 const level = loadLevel(d);
                 const pending = d.lessons.filter(l => l.status !== 'done').length;
-                const label = `${longDay(d.date)}: ${plural(d.lessons.length, 'aula', 'aulas')}, ${plural(d.reviews, 'revisão', 'revisões')}, ${formatMinutes(d.minutes)} de ${formatMinutes(d.available)}. ${LEVEL_LABEL[level]}`;
+                const label = `${longDay(d.date)}: ${plural(d.lessons.length, 'aula', 'aulas')}, ${plural(d.reviews, 'revisão', 'revisões')}, ${formatMinutes(d.minutes)} de ${formatMinutes(d.available)}. ${LEVEL_LABEL[level]}${d.date === examDate ? '. Dia da prova' : ''}`;
                 return (
                   <button
-                    key={d.date} type="button" aria-label={label} aria-pressed={d.date === selected}
+                    key={d.date} type="button" aria-pressed={d.date === selected}
                     className="rf-agenda-day" data-level={level} data-outside={!d.date.startsWith(month) || undefined}
                     data-today={d.date === today || undefined} data-past={d.date < today || undefined}
                     onClick={() => pick(d.date)}
                   >
-                    <span className="rf-agenda-num">{Number(d.date.slice(8))}</span>
+                    <span className="rf-sr">{label}</span>
+                    <span className="rf-agenda-num" aria-hidden="true">{Number(d.date.slice(8))}</span>
+                    {d.date === examDate && <span className="rf-agenda-exam" aria-hidden="true">prova</span>}
                     {(pending > 0 || d.reviews > 0) && (
                       <span className="rf-agenda-counts" aria-hidden="true">
                         {pending > 0 && <span>{pending}a</span>}
@@ -133,20 +152,33 @@ export function AgendaPage() {
             <h2 id="agenda-day" className="rf-section-title">{longDay(day.date)}</h2>
             <span className="rf-muted rf-small rf-num">{formatMinutes(day.minutes)} de {formatMinutes(day.available)} · {LEVEL_LABEL[loadLevel(day)]}</span>
           </div>
-          {day.reviews > 0 && (
-            <Link to="/revisar" className="rf-cell rf-cell-button rf-agenda-reviews">
-              <Icon name="undo" size={18} />
-              <span>{plural(day.reviews, 'revisão', 'revisões')} {day.date === today ? 'para hoje' : day.reviews === 1 ? 'prevista' : 'previstas'}</span>
-              <Icon name="chevronRight" size={16} />
-            </Link>
-          )}
+          {day.date === examDate && <p className="rf-pace-note" data-tone="warn"><strong>Dia da prova{profile?.examName ? `: ${profile.examName}` : ''}.</strong></p>}
+          {studied.length > 0 && <p className="rf-pace-note" data-tone="ok">Estudado neste dia: {studied.join(' · ')}.</p>}
           {day.lessons.length === 0 ? <p className="rf-muted">Nenhuma aula neste dia.</p> : (
-            <ul className="rf-agenda-lessons">
+            <ul className="rf-group-list rf-agenda-lessons">
               {day.lessons.map(l => (
                 <LessonRow key={l.id} lesson={l} subject={subjectById.get(l.subjectId)} extra={l.status !== 'done' && <MoveLesson lesson={l} />} />
               ))}
             </ul>
           )}
+          {dueThen.length > 0 && (
+            <InsetGroup id="agenda-reviews" title={day.date === today ? 'Revisões para hoje' : 'Revisões previstas'} trailing={<Link to="/revisar" className="rf-btn rf-btn-ghost" viewTransition>Revisões</Link>}>
+              {dueThen.slice(0, 10).map(t => <li key={t.id}><TopicRow topic={t} subject={subjectById.get(t.subjectId)} today={today} /></li>)}
+              {dueThen.length > 10 && <li className="rf-cell rf-cell-empty">e mais {dueThen.length - 10}</li>}
+            </InsetGroup>
+          )}
+          {examsThen.length > 0 && (
+            <InsetGroup id="agenda-exams" title="Simulados">
+              {examsThen.map(e => (
+                <li key={e.id}>
+                  <Link to="/simulados" className="rf-cell rf-cell-button" viewTransition>
+                    <Icon name="trophy" size={18} /><span className="rf-cell-stack"><span>{e.title}</span></span><span className="rf-cell-value rf-num">{examScore(e)}%</span>
+                  </Link>
+                </li>
+              ))}
+            </InsetGroup>
+          )}
+          <TasksCard key={day.date} today={today} date={day.date} />
           <div className="rf-detail-actions">
             <button type="button" className="rf-link-button" onClick={() => pick(addDays(day.date, -1))}>← Dia anterior</button>
             <button type="button" className="rf-link-button" onClick={() => pick(addDays(day.date, 1))}>Próximo dia →</button>

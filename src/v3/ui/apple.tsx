@@ -33,32 +33,7 @@ export function LargeTitle({ title, eyebrow, children, trailing }: { title: stri
   );
 }
 
-/* ── Activity rings ─────────────────────────────────────────────────────── */
-
-export interface RingValue { label: string; value: number; goal: number; colour: string; unit?: string }
-
-export function Rings({ rings, size = 132 }: { rings: RingValue[]; size?: number }) {
-  const stroke = size * 0.11;
-  return (
-    <svg className="rf-rings" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      {rings.map((r, i) => {
-        const radius = size / 2 - stroke / 2 - i * (stroke + 2);
-        const circumference = 2 * Math.PI * radius;
-        const progress = r.goal > 0 ? Math.min(r.value / r.goal, 1) : 0;
-        return (
-          <g key={r.label} transform={`rotate(-90 ${size / 2} ${size / 2})`}>
-            <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={r.colour} strokeOpacity={0.18} strokeWidth={stroke} />
-            <circle
-              className="rf-ring-arc" cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={r.colour} strokeWidth={stroke}
-              strokeLinecap="round" strokeDasharray={circumference}
-              style={{ strokeDashoffset: circumference * (1 - progress) }}
-            />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
+/* ── Progress ring ──────────────────────────────────────────────────────── */
 
 /** Small single ring with the percentage in the middle (schedule progress, exam score). */
 export function ProgressRing({ value, size = 44, label }: { value: number; size?: number; label: string }) {

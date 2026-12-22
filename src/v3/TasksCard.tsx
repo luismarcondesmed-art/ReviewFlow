@@ -8,7 +8,7 @@ import { Icon } from './ui/Icon';
 import { useToast } from './ui/toast';
 
 // "Tarefas do dia": a quick to-do list next to lessons and reviews. Unfinished tasks from earlier
-// days carry over to today; the arrows plan another day.
+// days carry over to today; the arrows plan another day. The agenda shows the card of the day picked there.
 
 const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' });
 
@@ -63,10 +63,12 @@ function TaskRow({ task, today }: { task: Task; today: string }) {
   );
 }
 
-export function TasksCard({ today }: { today: string }) {
+export function TasksCard({ today, date }: { today: string; date?: string }) {
   const { repo } = useRepository();
   const tasks = useCollection('tasks');
-  const [day, setDay] = useState(today);
+  // Kept as a distance from today, so an app left open overnight moves on to the new day.
+  const [offset, setOffset] = useState(0);
+  const day = date ?? addDays(today, offset);
   const [title, setTitle] = useState('');
   const shown = tasks ? tasksForDay(tasks, day, today) : [];
   const done = shown.filter(t => t.done).length;
@@ -84,11 +86,11 @@ export function TasksCard({ today }: { today: string }) {
     <section className="rf-card rf-tasks" aria-labelledby="tasks-title">
       <div className="rf-card-head">
         <h2 id="tasks-title" className="rf-card-title">Tarefas</h2>
-        <div className="rf-tasks-day">
-          <button type="button" className="rf-icon-button" aria-label="Dia anterior" onClick={() => setDay(addDays(day, -1))}><Icon name="chevronLeft" size={16} /></button>
-          <button type="button" className="rf-link-button" onClick={() => setDay(today)} aria-label={`${dayName(day, today)}. Voltar para hoje`}>{dayName(day, today)}</button>
-          <button type="button" className="rf-icon-button" aria-label="Próximo dia" onClick={() => setDay(addDays(day, 1))}><Icon name="chevronRight" size={16} /></button>
-        </div>
+        {!date && <div className="rf-tasks-day">
+          <button type="button" className="rf-icon-button" aria-label="Dia anterior" onClick={() => setOffset(offset - 1)}><Icon name="chevronLeft" size={16} /></button>
+          <button type="button" className="rf-link-button" onClick={() => setOffset(0)} aria-label={`${dayName(day, today)}. Voltar para hoje`}>{dayName(day, today)}</button>
+          <button type="button" className="rf-icon-button" aria-label="Próximo dia" onClick={() => setOffset(offset + 1)}><Icon name="chevronRight" size={16} /></button>
+        </div>}
         {shown.length > 0 && <span className="rf-count rf-num">{done}/{shown.length}</span>}
       </div>
       <form onSubmit={add} className="rf-task-add">

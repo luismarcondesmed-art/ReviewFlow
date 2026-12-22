@@ -3,14 +3,15 @@ import type { Exam, Lesson, LocalDate, Profile, Review, StudySession } from '../
 
 // Pure numbers behind the Hoje widgets and Progresso. Everything is keyed by local date.
 
-export interface Activity { lessons: Lesson[]; sessions: StudySession[]; reviews: Review[] }
+export interface Activity { lessons: Lesson[]; sessions: StudySession[]; reviews: Review[]; exams?: Exam[] }
 
-/** Days with any study activity: a lesson completed, a session logged or a review done. */
-export function activeDays({ lessons, sessions, reviews }: Activity): Set<LocalDate> {
+/** Days with any study activity: a lesson completed, a session logged, a review done or a mock exam taken. */
+export function activeDays({ lessons, sessions, reviews, exams = [] }: Activity): Set<LocalDate> {
   const days = new Set<LocalDate>();
   for (const l of lessons) if (l.status === 'done' && l.doneAt) days.add(localDate(new Date(l.doneAt)));
   for (const s of sessions) days.add(s.date);
   for (const r of reviews) days.add(r.date);
+  for (const e of exams) days.add(e.date);
   return days;
 }
 
@@ -41,27 +42,15 @@ export function minutesOn(day: LocalDate, { lessons, sessions }: Pick<Activity, 
 
 export const availableOn = (day: LocalDate, profile: Profile | undefined) => profile?.weeklyMinutes[weekday(day)] ?? 0;
 
-/** Planned minutes per day for the next `days` days, for the "carga futura" chart. */
-export function upcomingLoad(lessons: Lesson[], today: LocalDate, days = 7) {
-  return Array.from({ length: days }, (_, i) => {
-    const date = addDays(today, i);
-    const own = lessons.filter(l => l.date === date);
-    return {
-      date,
-      planned: own.reduce((sum, l) => sum + (l.durationMinutes ?? 0), 0),
-      count: own.length,
-      done: own.filter(l => l.status === 'done').length,
-    };
-  });
-}
-
 /** Pending lessons scheduled before today. */
 export const overdue = (lessons: Lesson[], today: LocalDate) =>
   lessons.filter(l => l.status === 'pending' && l.date !== undefined && l.date < today);
 
 export const examScore = (e: Exam) => (e.total > 0 ? Math.round((e.correct / e.total) * 100) : 0);
 
-export const latestExam = (exams: Exam[]) => [...exams].sort((a, b) => b.date.localeCompare(a.date))[0];
+/** Subjects marked as hard in the last three mock exams. */
+export const hardSubjects = (exams: Exam[]): Set<string> =>
+  new Set([...exams].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3).flatMap(e => e.subjectIds ?? []));
 
 /** Rough time for one topic review (questions plus reading the notes); only used to estimate load. */
 export const REVIEW_MINUTES = 10;

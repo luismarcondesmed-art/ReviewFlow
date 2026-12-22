@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lesson, Review, StudySession, Topic } from '../../domain/entities';
-import { bestStreak, errorTotals, pace, pickNow, questionsBetween, questionsByDay, redistributeAll, reviewForecast } from './plan';
+import { errorTotals, pace, pickNow, questionsBetween, questionsByDay, redistributeAll, reviewForecast } from './plan';
 
 const base = { createdAt: 0, updatedAt: 0 };
 const lesson = (id: string, extra: Partial<Lesson> = {}): Lesson =>
@@ -41,11 +41,6 @@ describe('study plan numbers', () => {
   it('forecasts reviews per day, overdue ones on today', () => {
     const f = reviewForecast([topic('a', '2026-12-01'), topic('b', '2026-12-13'), topic('c', '2026-12-15'), topic('d', '2027-02-01'), topic('e')], '2026-12-13', 7);
     expect(f.map(d => d.count)).toEqual([2, 0, 1, 0, 0, 0, 0]);
-  });
-
-  it('finds the longest run of study days', () => {
-    expect(bestStreak(new Set(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-05', '2026-12-06']))).toBe(3);
-    expect(bestStreak(new Set())).toBe(0);
   });
 
   it('picks a late review first, then the day’s lesson', () => {

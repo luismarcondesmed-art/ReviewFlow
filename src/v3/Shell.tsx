@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { AccountMenu } from './AccountSection';
 import { pace } from './data/plan';
 import { TimerPill } from './FocusTimer';
@@ -8,7 +8,7 @@ import { useCollection } from './data/useCollection';
 import { useProfile } from './data/useProfile';
 import { useToday } from './data/useToday';
 import { OverlayProvider, useOverlays } from './overlays';
-import { SIDEBAR, TABS } from './tabs';
+import { inTab, SIDEBAR, TABS } from './tabs';
 import { NavTitleProvider } from './ui/apple';
 import { Icon } from './ui/Icon';
 import { useOnline } from './ui/useOnline';
@@ -86,6 +86,7 @@ function GoalCard() {
 }
 
 function Sidebar() {
+  const onSubject = useLocation().pathname.startsWith('/materia/');
   const today = useToday();
   const due = useCollection('topics')?.filter(t => t.memory && t.memory.dueAt <= today).length ?? 0;
   return (
@@ -94,7 +95,7 @@ function Sidebar() {
       <GoalCard />
       <div className="rf-sidebar-links">
         {SIDEBAR.map(item => (
-          <NavLink key={item.path} to={`/${item.path}`} end={item.end} viewTransition>
+          <NavLink key={item.path} to={`/${item.path}`} end={item.end} className={({ isActive }) => (isActive || (item.path === 'progresso' && onSubject) ? 'active' : '')} viewTransition>
             <Icon name={item.icon} size={19} />
             <span>{item.label}</span>
             {item.path === 'revisar' && due > 0 && <span className="rf-badge rf-num">{due}</span>}
@@ -104,6 +105,17 @@ function Sidebar() {
       <AccountMenu place="sidebar" />
       <NavLink to="/ajustes" className="rf-sidebar-foot" viewTransition><Icon name="settings" size={19} /><span>Ajustes</span></NavLink>
     </nav>
+  );
+}
+
+function TabLink({ tab }: { tab: (typeof TABS)[number] }) {
+  const { pathname } = useLocation();
+  const active = inTab(tab, pathname);
+  return (
+    <Link to={`/${tab.path}`} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} viewTransition>
+      <Icon name={tab.icon} size={22} />
+      <span>{tab.label}</span>
+    </Link>
   );
 }
 
@@ -118,6 +130,8 @@ export function Shell() {
     <NavTitleProvider value={setCompactTitle}>
       <OverlayProvider>
         <ReminderSync />
+        {/* New screens open at the top; going back returns to where the list was. */}
+        <ScrollRestoration />
         <div className="rf-shell">
           <a href="#conteudo" className="rf-skip">Pular para o conteúdo</a>
           <Sidebar />
@@ -142,19 +156,9 @@ export function Shell() {
 
           <div className="rf-tabbar-dock">
             <nav className="rf-tabbar" aria-label="Seções">
-              {TABS.slice(0, 2).map(tab => (
-                <NavLink key={tab.path} to={`/${tab.path}`} viewTransition>
-                  <Icon name={tab.icon} size={22} />
-                  <span>{tab.label}</span>
-                </NavLink>
-              ))}
+              {TABS.slice(0, 2).map(tab => <TabLink key={tab.path} tab={tab} />)}
               <LogButton compact />
-              {TABS.slice(2).map(tab => (
-                <NavLink key={tab.path} to={`/${tab.path}`} viewTransition>
-                  <Icon name={tab.icon} size={22} />
-                  <span>{tab.label}</span>
-                </NavLink>
-              ))}
+              {TABS.slice(2).map(tab => <TabLink key={tab.path} tab={tab} />)}
             </nav>
           </div>
         </div>

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import type { Topic } from '../../domain/entities';
-import { accuracy, questionStats, RATING_LABELS, retrievability } from '../data/memory';
-import { useStudyActions } from '../data/study';
+import { accuracy, questionStats } from '../data/memory';
 import { useCollection } from '../data/useCollection';
+import { useParam } from '../data/useParam';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle } from '../ui/apple';
-import { Button, Segmented, Sheet, SubjectChip, plural } from '../ui/components';
+import { Segmented, SubjectChip, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { pct, ReviewSheet, shortDay, TopicRow, useReviewSheet } from '../ReviewSheet';
+import { pct, TopicRow } from '../ReviewSheet';
+import { subjectPath } from '../SubjectLink';
 
 type Filter = 'all' | 'weak' | 'due';
 const FILTERS = [
@@ -19,62 +19,19 @@ const FILTERS = [
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-function TopicSheet({ topic, onClose, onReview }: { topic: Topic | null; onClose: () => void; onReview: (t: Topic) => void }) {
-  const reviews = useCollection('reviews');
-  const subjects = useCollection('subjects');
-  const today = useToday();
-  const study = useStudyActions();
-  const history = (reviews ?? []).filter(r => r.targetId === topic?.id).sort((a, b) => b.at - a.at);
-  const subject = subjects?.find(s => s.id === topic?.subjectId);
-  const r = retrievability(topic?.memory, today);
-  return (
-    <Sheet open={topic !== null} title="Tema" onClose={onClose}>
-      {topic && (
-        <div className="rf-detail">
-          <div className="rf-detail-head">
-            <SubjectChip id={topic.subjectId} name={subject?.name ?? topic.subjectId} colour={subject?.color} />
-            <p className="rf-detail-title">{topic.title}</p>
-          </div>
-          <ul className="rf-group-list">
-            <li className="rf-cell"><span>Próxima revisão</span><span className="rf-cell-value">{topic.memory ? shortDay(topic.memory.dueAt) : '—'}</span></li>
-            <li className="rf-cell"><span>Lembrança estimada hoje</span><span className="rf-cell-value rf-num">{pct(r)}</span></li>
-            <li className="rf-cell"><span>Revisões · esquecimentos</span><span className="rf-cell-value rf-num">{Math.max(0, history.length - 1)} · {topic.memory?.lapses ?? 0}</span></li>
-          </ul>
-          {topic.notes && <p className="rf-detail-notes">{topic.notes}</p>}
-          <InsetGroup id="hist-title" title="Histórico">
-            {history.map(h => (
-              <li key={h.id} className="rf-cell">
-                <span className="rf-cell-stack">
-                  <span>{h.id.endsWith('~0') ? 'Estudo inicial' : RATING_LABELS[h.rating]}{h.questions ? ` · ${h.questions.correct}/${h.questions.total}` : ''}</span>
-                  {h.notes && <small>{h.notes}</small>}
-                </span>
-                <span className="rf-cell-value">{shortDay(h.date)}</span>
-              </li>
-            ))}
-          </InsetGroup>
-          <div className="rf-detail-actions">
-            <Button variant="primary" icon="review" onClick={() => { onClose(); onReview(topic); }}>Revisar agora</Button>
-            <Button variant="danger" icon="trash" onClick={() => { void study.removeTopic(topic); onClose(); }}>Remover</Button>
-          </div>
-        </div>
-      )}
-    </Sheet>
-  );
-}
-
 export function BancoPage() {
   const today = useToday();
   const topics = useCollection('topics');
   const reviews = useCollection('reviews');
   const subjects = useCollection('subjects');
-  const sheet = useReviewSheet();
-  const [detail, setDetail] = useState<Topic | null>(null);
+  const sessions = useCollection('sessions') ?? [];
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
-  const [subjectFilter, setSubjectFilter] = useState('');
+  const [shownParam, setFilter] = useParam('mostrar');
+  const filter: Filter = shownParam === 'weak' || shownParam === 'due' ? shownParam : 'all';
+  const [subjectFilter, setSubjectFilter] = useParam('materia');
 
   const all = topics ?? [];
-  const stats = questionStats(all, reviews ?? []);
+  const stats = questionStats(all, reviews ?? [], sessions);
   const subjectById = new Map(subjects?.map(s => [s.id, s]));
   const q = fold(query.trim());
   const shown = all.filter(t => {
@@ -117,16 +74,15 @@ export function BancoPage() {
           <Icon name="search" size={16} />
           <input type="search" placeholder="Buscar tema" aria-label="Buscar tema" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
-        <Segmented label="Mostrar" value={filter} options={FILTERS} onChange={setFilter} />
+        <Segmented label="Mostrar" value={filter} options={FILTERS} onChange={v => setFilter(v === 'all' ? '' : v)} />
       </div>
 
-      <InsetGroup id="temas-title" title="Temas" trailing={<span className="rf-count">{shown.length}</span>}>
+      <InsetGroup id="temas-title" title={subjectFilter ? `Temas de ${subjectById.get(subjectFilter)?.name ?? subjectFilter}` : 'Temas'}
+        trailing={<>{subjectFilter && <Link to={subjectPath(subjectFilter)} className="rf-btn rf-btn-ghost" viewTransition>Abrir matéria</Link>}<span className="rf-count">{shown.length}</span></>}>
         {shown.length === 0 ? <li className="rf-cell rf-cell-empty">Nenhum tema com esse filtro.</li>
-          : shown.map(t => <li key={t.id}><TopicRow topic={t} subject={subjectById.get(t.subjectId)} today={today} score={stats.byTopic.get(t.id)} onReview={() => setDetail(t)} /></li>)}
+          : shown.map(t => <li key={t.id}><TopicRow topic={t} subject={subjectById.get(t.subjectId)} today={today} score={stats.byTopic.get(t.id)} /></li>)}
       </InsetGroup>
 
-      <TopicSheet key={detail?.id ?? 'none'} topic={detail} onClose={() => setDetail(null)} onReview={sheet.open} />
-      <ReviewSheet key={sheet.topic?.id ?? 'no-review'} topic={sheet.topic} onClose={sheet.close} />
     </div>
   );
 }

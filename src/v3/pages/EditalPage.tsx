@@ -7,6 +7,7 @@ import { defaultProfile } from '../../domain/entities';
 import type { SchedulePriority } from '../../domain/schedule/format';
 import { parseSchedule } from '../../domain/schedule/validate';
 import { useRepository } from '../data/RepositoryProvider';
+import { rescheduleAll } from '../data/study';
 import { useProfile } from '../data/useProfile';
 import { useToday } from '../data/useToday';
 import { useToast } from '../ui/toast';
@@ -117,7 +118,9 @@ export function EditalPage() {
       if (!parsed.ok) throw new Error(parsed.errors[0]?.message ?? 'Plano inválido');
       const { stats, schedule } = await importSchedule(repo, parsed.schedule, { origin: 'edital' });
       if (profile && ((exam && !profile.examDate) || !profile.examName)) {
-        repo.put('profile', [{ ...profile, ...(exam && !profile.examDate ? { examDate: exam } : {}), ...(!profile.examName ? { examName: planTitle } : {}) }]);
+        const [next] = repo.put('profile', [{ ...profile, ...(exam && !profile.examDate ? { examDate: exam } : {}), ...(!profile.examName ? { examName: planTitle } : {}) }]).rows;
+        // The exam date shapes every review already scheduled (reta final).
+        if (next.examDate !== profile.examDate) void rescheduleAll(repo, next);
       }
       toast({ message: `Plano criado: ${plural(stats.added, 'tema', 'temas')} até ${day(plan.firstPassEnd)}.` });
       navigate(`/cronograma/${encodeURIComponent(schedule.id)}`);

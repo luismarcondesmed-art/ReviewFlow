@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { useOverlays } from '../overlayContext';
+import { subjectPath } from '../SubjectLink';
 import { addDays } from '../../domain/dates';
 import type { Subject } from '../../domain/entities';
 import { accuracy, focusList, questionStats } from '../data/memory';
 import { useCollection } from '../data/useCollection';
-import { activeDays, bestStreak, consistency, currentWeek, examScore, minutesBySubject, minutesOn, streak, weeklyTotals } from '../data/stats';
+import { activeDays, bestStreak, consistency, currentWeek, examScore, hardSubjects, minutesBySubject, minutesOn, streak, weeklyTotals } from '../data/stats';
 import { questionsBetween, questionsByDay } from '../data/plan';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing, Widget } from '../ui/apple';
-import { Button, formatMinutes, Help, plural, SubjectChip } from '../ui/components';
+import { Button, formatMinutes, Help, plural, SubjectChip, subjectColour } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { pct } from '../ReviewSheet';
 import { ExamSheet } from './SimuladosPage';
@@ -21,12 +23,13 @@ const HEATMAP_LABELS = [['mon', 'S'], ['tue', ''], ['wed', 'Q'], ['thu', ''], ['
 const QUESTION_WEEKS = 8;
 
 function QuestionsSection({ today }: { today: string }) {
-  const navigate = useNavigate();
+  const { openTopic } = useOverlays();
+  const exams = useCollection('exams') ?? [];
   const topics = useCollection('topics') ?? [];
   const reviews = useCollection('reviews') ?? [];
   const sessions = useCollection('sessions') ?? [];
   const subjects = useCollection('subjects');
-  const stats = questionStats(topics, reviews);
+  const stats = questionStats(topics, reviews, sessions);
   // Same count as Hoje: topic reviews plus questions logged without a topic.
   const byDay = questionsByDay(reviews, sessions);
   const all = questionsBetween(byDay, '0000-01-01', today);
@@ -39,7 +42,7 @@ function QuestionsSection({ today }: { today: string }) {
   });
   const weakest = [...stats.bySubject.entries()].filter(([, s]) => s.total >= 5)
     .map(([id, s]) => ({ id, s, acc: accuracy(s) ?? 0 })).sort((a, b) => a.acc - b.acc).slice(0, 5);
-  const focus = focusList(topics, reviews, today, 3);
+  const focus = focusList(topics, reviews, today, 3, hardSubjects(exams));
 
   return (
     <>
@@ -68,18 +71,20 @@ function QuestionsSection({ today }: { today: string }) {
         footer="Matérias com menor acerto (mínimo de 5 questões) e os temas em que uma revisão rende mais agora.">
         {weakest.length === 0 && focus.length === 0 ? <li className="rf-cell rf-cell-empty">Registre revisões com questões para ver onde focar.</li> : null}
         {weakest.map(w => (
-          <li key={w.id} className="rf-cell">
+          <li key={w.id}>
+            <Link to={subjectPath(w.id)} className="rf-cell rf-cell-button" viewTransition>
             <span className="rf-cell-stack">
               <SubjectChip id={w.id} name={subjectById.get(w.id)?.name ?? w.id} colour={subjectById.get(w.id)?.color} />
               <small className="rf-num">{w.s.total - w.s.correct} erros em {w.s.total} questões</small>
             </span>
             <span className="rf-acc-bar" aria-hidden="true"><span style={{ inlineSize: `${w.acc * 100}%` }} data-low={w.acc < 0.7} /></span>
             <strong className="rf-num rf-acc-value">{pct(w.acc)}</strong>
+            </Link>
           </li>
         ))}
         {focus.map(f => (
           <li key={f.topic.id}>
-            <button type="button" className="rf-cell rf-cell-button" onClick={() => navigate('/revisar')}>
+            <button type="button" className="rf-cell rf-cell-button" onClick={() => openTopic(f.topic.id)}>
               <Icon name="review" size={18} />
               <span className="rf-cell-stack"><span className="rf-cell-title">{f.topic.title}</span><small>{f.reasons.join(' · ')}</small></span>
               <Icon name="chevronRight" size={16} />
@@ -103,7 +108,7 @@ export function ProgressoPage() {
   const [examOpen, setExamOpen] = useState(false);
   const navigate = useNavigate();
 
-  const activity = { lessons: lessons ?? [], sessions: sessions ?? [], reviews: reviews ?? [] };
+  const activity = { lessons: lessons ?? [], sessions: sessions ?? [], reviews: reviews ?? [], exams: exams ?? [] };
   const days = activeDays(activity);
   const week = currentWeek(today);
   const weekMinutes = week.reduce((sum, d) => sum + minutesOn(d, activity), 0);
@@ -143,14 +148,14 @@ export function ProgressoPage() {
 
       <div className="rf-widgets">
         <Widget title="Sequência" icon="flame" tint="var(--warn)">
-          <p className="rf-widget-number rf-num">{streak(days, today)}<small> dias</small></p>
+          <p className="rf-widget-number rf-num">{streak(days, today)}<small>{streak(days, today) === 1 ? ' dia' : ' dias'}</small></p>
           <p className="rf-widget-caption">{record > 0 ? `recorde: ${plural(record, 'dia', 'dias')}` : 'comece hoje'}</p>
         </Widget>
-        <Widget title="Esta semana" icon="clock" tint="var(--ring-2)">
+        <Widget title="Esta semana" icon="clock" tint="var(--ring-2)" onClick={() => navigate('/cronograma/agenda')} label="Abrir a agenda">
           <p className="rf-widget-number rf-num">{formatMinutes(weekMinutes)}</p>
           <p className="rf-widget-caption">estudados</p>
         </Widget>
-        <Widget title="Aulas" icon="check" tint="var(--ring-1)">
+        <Widget title="Aulas" icon="check" tint="var(--ring-1)" onClick={() => navigate('/cronograma')} label="Abrir o plano">
           <p className="rf-widget-number rf-num">{doneTotal}</p>
           <p className="rf-widget-caption">de {lessons?.length ?? 0} concluídas</p>
         </Widget>
@@ -196,22 +201,23 @@ export function ProgressoPage() {
 
       <InsetGroup id="tempo-materia-title" title="Tempo por matéria · 30 dias">
         {timeBySubject.length === 0 ? <li className="rf-cell rf-cell-empty">Registre estudo com matéria para ver onde vai o seu tempo.</li> : timeBySubject.map(([id, minutes]) => (
-          <li key={id} className="rf-cell rf-cell-column rf-subject-time">
+          <li key={id}><Link to={subjectPath(id)} className="rf-cell rf-cell-button rf-cell-column rf-subject-time" viewTransition>
             <span className="rf-account-head"><SubjectChip id={id} name={subjectById.get(id)?.name ?? id} colour={subjectById.get(id)?.color} /><span className="rf-cell-value rf-num">{formatMinutes(minutes)}</span></span>
-            <span className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${(minutes / subjectMax) * 100}%`, background: subjectById.get(id)?.color }} /></span>
-          </li>
+            <span className="rf-meter" aria-hidden="true"><span style={{ inlineSize: `${(minutes / subjectMax) * 100}%`, background: subjectColour(id, subjectById.get(id)?.color) }} /></span>
+          </Link></li>
         ))}
       </InsetGroup>
 
       <InsetGroup id="materias-title" title="Aulas por matéria">
         {subjectRows.length === 0 ? <li className="rf-cell rf-cell-empty">Conclua aulas para ver o progresso por matéria.</li> : subjectRows.map(([id, s]) => (
-          <li key={id} className="rf-cell">
+          <li key={id}><Link to={subjectPath(id)} className="rf-cell rf-cell-button" viewTransition>
             <ProgressRing value={s.total ? s.done / s.total : 0} size={36} label="Concluído" />
             <span className="rf-cell-stack">
               <SubjectChip id={id} name={subjectById.get(id)?.name ?? id} colour={subjectById.get(id)?.color} />
               <small className="rf-num">{s.done} de {s.total} aulas</small>
             </span>
-          </li>
+            <Icon name="chevronRight" size={16} />
+          </Link></li>
         ))}
       </InsetGroup>
 

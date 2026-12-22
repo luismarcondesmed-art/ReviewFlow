@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { type Lesson, newId, type Subject, subjectIdFor } from '../domain/entities';
 import { lessonKey } from '../domain/schedule/toEntities';
 import { useRepository } from './data/RepositoryProvider';
+import { useStudyActions } from './data/study';
 import { useCollection } from './data/useCollection';
 import { Button } from './ui/components';
 import { IMPORTANCE } from './ui/importance';
@@ -13,6 +14,7 @@ const NEW = '__new__';
 
 export function LessonForm({ scheduleId, lesson, defaultDate, onDone }: { scheduleId: string; lesson?: Lesson; defaultDate?: string; onDone: (saved: Lesson) => void }) {
   const { repo } = useRepository();
+  const study = useStudyActions();
   const subjects = useCollection('subjects') ?? [];
   const schedule = useCollection('schedules')?.find(s => s.id === scheduleId);
   const blocks = schedule?.blocks ?? [];
@@ -63,6 +65,7 @@ export function LessonForm({ scheduleId, lesson, defaultDate, onDone }: { schedu
       updatedAt: now,
     } as Lesson;
     repo.put('lessons', [saved]);
+    if (lesson) void study.syncTopic(saved);
     onDone(saved);
   }
 

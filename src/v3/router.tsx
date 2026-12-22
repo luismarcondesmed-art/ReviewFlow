@@ -17,7 +17,8 @@ const pages = {
   banco: () => import('./pages/BancoPage'),
   caderno: () => import('./pages/CadernoPage'),
   flashcards: () => import('./pages/FlashcardsPage'),
-  progresso: () => import('./pages/placeholders'),
+  materia: () => import('./pages/MateriaPage'),
+  progresso: () => import('./pages/ProgressoPage'),
   ajustes: () => import('./pages/AjustesPage'),
   visual: () => import('./pages/VisualPage'),
 };
@@ -67,6 +68,7 @@ export const router = createBrowserRouter([
       { path: 'flashcards/estudar', lazy: page(pages.flashcards, 'FlashStudyPage') },
       { path: 'flashcards/:deckId', lazy: page(pages.flashcards, 'DeckPage') },
       { path: 'flashcards/:deckId/estudar', lazy: page(pages.flashcards, 'FlashStudyPage') },
+      { path: 'materia/:subjectId', lazy: page(pages.materia, 'MateriaPage') },
       { path: 'progresso', lazy: page(pages.progresso, 'ProgressoPage') },
       { path: 'ajustes', lazy: page(pages.ajustes, 'AjustesPage') },
       { path: 'visual', lazy: page(pages.visual, 'VisualPage') },

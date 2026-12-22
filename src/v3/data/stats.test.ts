@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../domain/dates';
 import type { Lesson, StudySession } from '../../domain/entities';
-import { agendaMonth, activeDays, bestStreak, consistency, currentWeek, loadLevel, minutesBySubject, minutesOn, overdue, REVIEW_MINUTES, streak, upcomingLoad, weeklyTotals } from './stats';
+import { agendaMonth, activeDays, bestStreak, consistency, currentWeek, loadLevel, minutesBySubject, minutesOn, overdue, REVIEW_MINUTES, streak, hardSubjects, weeklyTotals } from './stats';
 import { defaultProfile } from '../../domain/entities';
 
 const lesson = (over: Partial<Lesson>): Lesson => ({
@@ -52,9 +52,20 @@ describe('study stats', () => {
       lesson({ id: 'b', date: '2026-12-10', durationMinutes: 30, status: 'done' }),
       lesson({ id: 'c', date: '2026-12-01' }),
     ];
-    const load = upcomingLoad(lessons, '2026-12-09', 3);
-    expect(load.map(d => d.planned)).toEqual([40, 30, 0]);
     expect(overdue(lessons, '2026-12-09').map(l => l.id)).toEqual(['c']);
+  });
+});
+
+describe('mock exams', () => {
+  const exam = (id: string, date: string, subjectIds?: string[]) => ({ id, title: id, date, total: 10, correct: 5, createdAt: 0, updatedAt: 0, ...(subjectIds ? { subjectIds } : {}) });
+
+  it('count as a study day', () => {
+    expect([...activeDays({ lessons: [], sessions: [], reviews: [], exams: [exam('a', '2026-12-09')] })]).toEqual(['2026-12-09']);
+  });
+
+  it('point at the hard subjects of the last three', () => {
+    const exams = [exam('old', '2026-01-01', ['port']), exam('a', '2026-10-01', ['mat']), exam('b', '2026-11-01'), exam('c', '2026-12-01', ['cardio'])];
+    expect([...hardSubjects(exams)].sort()).toEqual(['cardio', 'mat']);
   });
 });
 

@@ -4,10 +4,11 @@ import { Link } from 'react-router';
 import { addDays } from '../../domain/dates';
 import type { Review, Subject } from '../../domain/entities';
 import { accuracy, daysLate, focusList, questionStats, retrievability } from '../data/memory';
+import { hardSubjects } from '../data/stats';
 import { useStudyActions } from '../data/study';
 import { useCollection } from '../data/useCollection';
 import { useToday } from '../data/useToday';
-import { pct, ReviewSheet, TopicRow, useReviewSheet } from '../ReviewSheet';
+import { pct, TopicRow } from '../ReviewSheet';
 import { InsetGroup, LargeTitle, Widget } from '../ui/apple';
 import { Button, Help, Sheet, plural } from '../ui/components';
 import { Icon } from '../ui/Icon';
@@ -43,9 +44,10 @@ export function RevisarPage() {
   const reviews = useCollection('reviews');
   const subjects = useCollection('subjects');
   const lessons = useCollection('lessons');
+  const sessions = useCollection('sessions') ?? [];
+  const exams = useCollection('exams') ?? [];
   const flash = deckCounts(useCollection('cards') ?? [], today);
   const study = useStudyActions();
-  const sheet = useReviewSheet();
   const [adding, setAdding] = useState(false);
 
   const subjectById = new Map(subjects?.map(s => [s.id, s]));
@@ -54,12 +56,13 @@ export function RevisarPage() {
     .sort((a, b) => daysLate(b.memory, today) - daysLate(a.memory, today) || (retrievability(a.memory, today) ?? 1) - (retrievability(b.memory, today) ?? 1));
   const soon = all.filter(t => t.memory && t.memory.dueAt > today && t.memory.dueAt <= addDays(today, 7))
     .sort((a, b) => (a.memory?.dueAt ?? '').localeCompare(b.memory?.dueAt ?? ''));
-  const stats = questionStats(all, reviews ?? []);
-  const month = questionStats(all, reviews ?? [], addDays(today, -30)).all;
-  const focus = focusList(all, reviews ?? [], today);
+  const stats = questionStats(all, reviews ?? [], sessions);
+  const month = questionStats(all, reviews ?? [], sessions, addDays(today, -29)).all;
+  const focus = focusList(all, reviews ?? [], today, 5, hardSubjects(exams));
   const topicIds = new Set(all.map(t => t.id));
   const missing = (lessons ?? []).filter(l => l.status === 'done' && !topicIds.has(`t~${l.id}`));
-  const doneToday = (reviews ?? []).filter((r: Review) => r.date === today && r.questions).length;
+  // Same count as the goals in Hoje: every topic review, with or without questions, except the first study.
+  const doneToday = (reviews ?? []).filter((r: Review) => r.date === today && r.targetKind === 'topic' && !r.id.endsWith('~0')).length;
 
   return (
     <div className="rf-page">
@@ -103,8 +106,8 @@ export function RevisarPage() {
       <InsetGroup id="hoje-rev-title" title="Para hoje" trailing={due.length ? <span className="rf-count">{due.length}</span> : undefined}
         footer={due.length ? 'Resolva um bloco de questões do tema (10 a 20 é um bom número) e registre o acerto.' : undefined}>
         {topics === undefined ? <li className="rf-cell rf-cell-empty">Carregando…</li>
-          : due.length === 0 ? <li className="rf-cell rf-cell-empty">{all.length ? 'Nenhuma revisão para hoje.' : 'Conclua aulas para que elas entrem aqui com revisões agendadas.'}</li>
-          : due.map(t => <li key={t.id}><TopicRow topic={t} subject={subjectById.get(t.subjectId)} today={today} score={stats.byTopic.get(t.id)} onReview={() => sheet.open(t)} /></li>)}
+          : due.length === 0 ? <li className="rf-cell rf-cell-empty">{all.length ? 'Nenhuma revisão para hoje.' : <span>Conclua aulas do <Link to="/cronograma" viewTransition>plano</Link> para que elas entrem aqui com revisões agendadas.</span>}</li>
+          : due.map(t => <li key={t.id}><TopicRow topic={t} subject={subjectById.get(t.subjectId)} today={today} score={stats.byTopic.get(t.id)} /></li>)}
       </InsetGroup>
 
       {focus.length > 0 && (
@@ -112,13 +115,13 @@ export function RevisarPage() {
           id="focar-title" title="Onde focar"
           trailing={<Help title="onde focar"><p>Temas em que uma revisão rende mais agora: erram mais nas questões, têm maior risco de esquecimento pelo FSRS-7, estão atrasados ou são de alta importância.</p></Help>}
         >
-          {focus.map(f => <li key={f.topic.id}><TopicRow topic={f.topic} subject={subjectById.get(f.topic.subjectId)} today={today} score={stats.byTopic.get(f.topic.id)} reasons={f.reasons} onReview={() => sheet.open(f.topic)} /></li>)}
+          {focus.map(f => <li key={f.topic.id}><TopicRow topic={f.topic} subject={subjectById.get(f.topic.subjectId)} today={today} score={stats.byTopic.get(f.topic.id)} reasons={f.reasons} /></li>)}
         </InsetGroup>
       )}
 
       {soon.length > 0 && (
-        <InsetGroup id="semana-rev-title" title="Próximos 7 dias">
-          {soon.slice(0, 8).map(t => <li key={t.id}><TopicRow topic={t} subject={subjectById.get(t.subjectId)} today={today} score={stats.byTopic.get(t.id)} onReview={() => sheet.open(t)} /></li>)}
+        <InsetGroup id="semana-rev-title" title="Próximos 7 dias" trailing={<Link to="/cronograma/agenda" className="rf-btn rf-btn-ghost" viewTransition>Agenda</Link>}>
+          {soon.slice(0, 8).map(t => <li key={t.id}><TopicRow topic={t} subject={subjectById.get(t.subjectId)} today={today} score={stats.byTopic.get(t.id)} /></li>)}
         </InsetGroup>
       )}
 
@@ -139,7 +142,6 @@ export function RevisarPage() {
         </li>
       </InsetGroup>
 
-      <ReviewSheet key={sheet.topic?.id ?? 'none'} topic={sheet.topic} onClose={sheet.close} />
       <NewTopicSheet open={adding} onClose={() => setAdding(false)} subjects={subjects ?? []} />
     </div>
   );

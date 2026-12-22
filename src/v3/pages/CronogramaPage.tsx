@@ -10,9 +10,11 @@ import { formatScheduleIssues, parseSchedule } from '../../domain/schedule/valid
 import { useCollection } from '../data/useCollection';
 import { useRepository } from '../data/RepositoryProvider';
 import { AREA_LABELS, type BankArea, countByArea, loadFafipaQuestions } from '../data/questions/bank';
+import { rescheduleAll } from '../data/study';
 import { useProfile } from '../data/useProfile';
 import { LessonForm } from '../LessonForm';
-import { useOverlays } from '../overlays';
+import { useOverlays } from '../overlayContext';
+import { subjectPath } from '../SubjectLink';
 import { useToday } from '../data/useToday';
 import { InsetGroup, LargeTitle, ProgressRing } from '../ui/apple';
 import { Button, EmptyState, Help, Segmented, Sheet, Skeleton, plural } from '../ui/components';
@@ -184,7 +186,7 @@ function CoverageCard({ lessons, subjectById, today, startDate }: { lessons: Les
       <ul className="rf-coverage">
         {subjects.map(c => (
           <li key={c.subjectId}>
-            <span className="rf-coverage-name">{subjectById.get(c.subjectId)?.name ?? c.subjectId}</span>
+            <Link to={subjectPath(c.subjectId)} className="rf-coverage-name" viewTransition>{subjectById.get(c.subjectId)?.name ?? c.subjectId}</Link>
             <span className="rf-reason-track" aria-hidden="true"><span style={{ inlineSize: `${(c.done / c.total) * 100}%` }} /></span>
             <span className="rf-num rf-coverage-count">{c.done}/{c.total}</span>
           </li>
@@ -202,6 +204,26 @@ function CoverageCard({ lessons, subjectById, today, startDate }: { lessons: Les
         </div>
       )}
     </section>
+  );
+}
+
+/** The plan came with an exam date and the goal has none yet: offer it instead of asking for it again. */
+function ExamDateCard({ schedule, today }: { schedule: Schedule; today: string }) {
+  const { repo } = useRepository();
+  const toast = useToast();
+  const state = useProfile();
+  const date = schedule.examDate;
+  if (!state || !date || date < today || state.profile.examDate) return null;
+  const use = () => {
+    const [next] = repo.put('profile', [{ ...state.profile, examDate: date, examName: state.profile.examName ?? schedule.title }]).rows;
+    void rescheduleAll(repo, next);
+    toast({ message: `Prova marcada para ${shortDay(date)}. O Hoje já mostra o ritmo.` });
+  };
+  return (
+    <div className="rf-banner-soft">
+      <span>Este plano tem prova em <strong>{shortDay(date)}</strong>.</span>
+      <Button variant="primary" icon="target" onClick={use}>Usar como objetivo</Button>
+    </div>
   );
 }
 
@@ -317,6 +339,7 @@ export function CronogramaDetailPage() {
         </div>
       </LargeTitle>
       {schedule && lessons && <PlanActions schedule={schedule} lessons={lessons} subjectById={subjectById} />}
+      {schedule && <ExamDateCard schedule={schedule} today={today} />}
       {lessons && <CoverageCard lessons={lessons} subjectById={subjectById} today={today} startDate={schedule?.startDate} />}
       {schedule?.id === 'preset-fafipa' && <FafipaCard />}
       <Segmented label="Mostrar" value={filter} options={FILTERS} onChange={setFilter} />
